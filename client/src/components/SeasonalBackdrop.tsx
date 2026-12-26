@@ -2,6 +2,69 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { motion } from 'framer-motion';
 
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
+export type TimeOfDay = 'dawn' | 'day' | 'dusk' | 'night';
+
+export function getTimeOfDay(hour: number = new Date().getHours()): TimeOfDay {
+  if (hour >= 5 && hour < 8) return 'dawn';
+  if (hour >= 8 && hour < 17) return 'day';
+  if (hour >= 17 && hour < 20) return 'dusk';
+  return 'night';
+}
+
+const DAYLIGHT_OVERLAY: Record<
+  TimeOfDay,
+  {
+    sky: [string, string, string] | null;
+    hillTint: string;
+    hillOpacity: number;
+    celestial: 'sun' | 'moon';
+    celestialColor: string;
+    wash: string;
+    showStars: boolean;
+    showBirds: boolean;
+  }
+> = {
+  dawn: {
+    sky: ['#7f7f9e', '#e0a894', '#f6d5b2'],
+    hillTint: '#593d4c',
+    hillOpacity: 0.22,
+    celestial: 'sun',
+    celestialColor: '#ffe0b5',
+    wash: 'linear-gradient(96deg, rgba(169,148,120,0.68) 0%, rgba(169,148,120,0.36) 38%, rgba(169,148,120,0.06) 72%, rgba(169,148,120,0) 100%)',
+    showStars: false,
+    showBirds: true,
+  },
+  day: {
+    sky: null,
+    hillTint: '#000000',
+    hillOpacity: 0,
+    celestial: 'sun',
+    celestialColor: '#fff1c6',
+    wash: 'linear-gradient(96deg, rgba(169,148,120,0.72) 0%, rgba(169,148,120,0.42) 38%, rgba(169,148,120,0.06) 72%, rgba(169,148,120,0) 100%)',
+    showStars: false,
+    showBirds: true,
+  },
+  dusk: {
+    sky: ['#3e3b63', '#b8685c', '#eab172'],
+    hillTint: '#36201f',
+    hillOpacity: 0.34,
+    celestial: 'sun',
+    celestialColor: '#ffd48a',
+    wash: 'linear-gradient(96deg, rgba(169,148,120,0.62) 0%, rgba(169,148,120,0.3) 38%, rgba(169,148,120,0.05) 72%, rgba(169,148,120,0) 100%)',
+    showStars: false,
+    showBirds: true,
+  },
+  night: {
+    sky: ['#0f1426', '#1b243f', '#2c3554'],
+    hillTint: '#0d1324',
+    hillOpacity: 0.56,
+    celestial: 'moon',
+    celestialColor: '#f4eedd',
+    wash: 'linear-gradient(96deg, rgba(169,148,120,0.52) 0%, rgba(169,148,120,0.24) 38%, rgba(169,148,120,0.04) 72%, rgba(169,148,120,0) 100%)',
+    showStars: true,
+    showBirds: false,
+  },
+};
 
 /**
  * Editable month-to-season mapping (0 = Jan ... 11 = Dec).
@@ -210,12 +273,35 @@ interface DriftingLeaf {
 
 export interface SeasonalBackdropProps {
   seasonOverride?: Season;
+  timeOverride?: TimeOfDay;
 }
 
-export const SeasonalBackdrop: React.FC<SeasonalBackdropProps> = ({ seasonOverride }) => {
+export const SeasonalBackdrop: React.FC<SeasonalBackdropProps> = ({
+  seasonOverride,
+  timeOverride,
+}) => {
+  const [hour, setHour] = React.useState<number>(() => new Date().getHours());
+  useEffect(() => {
+    const id = window.setInterval(() => setHour(new Date().getHours()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
   const season = useMemo(() => seasonOverride ?? getCurrentSeason(), [seasonOverride]);
+  const timeOfDay = useMemo(() => timeOverride ?? getTimeOfDay(hour), [timeOverride, hour]);
   const theme = SEASON_THEMES[season];
+  const dayLight = DAYLIGHT_OVERLAY[timeOfDay];
+  const skyColors = dayLight.sky ?? theme.sky;
   const scene = useMemo(() => buildTreeScene(season), [season]);
+  const stars = useMemo(() => {
+    const r = seededRng(2026);
+    return Array.from({ length: 46 }, (_, i) => ({
+      id: i,
+      x: r() * 1240,
+      y: r() * 290,
+      rad: 0.7 + r() * 1.4,
+      alpha: 0.25 + r() * 0.65,
+    }));
+  }, []);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   // Silky 60fps falling veined leaves drifting from the canopy
@@ -320,13 +406,13 @@ export const SeasonalBackdrop: React.FC<SeasonalBackdropProps> = ({ seasonOverri
       >
         <defs>
           <linearGradient id="canopy-sky" x2="0" y2="1">
-            <stop offset="0%" stopColor={theme.sky[0]} />
-            <stop offset="58%" stopColor={theme.sky[1]} />
-            <stop offset="100%" stopColor={theme.sky[2]} />
+            <stop offset="0%" stopColor={skyColors[0]} />
+            <stop offset="58%" stopColor={skyColors[1]} />
+            <stop offset="100%" stopColor={skyColors[2]} />
           </linearGradient>
           <radialGradient id="canopy-sun-glow">
-            <stop offset="0%" stopColor={theme.sun} stopOpacity="0.85" />
-            <stop offset="100%" stopColor={theme.sun} stopOpacity="0" />
+            <stop offset="0%" stopColor={dayLight.celestialColor} stopOpacity="0.85" />
+            <stop offset="100%" stopColor={dayLight.celestialColor} stopOpacity="0" />
           </radialGradient>
           <linearGradient id="canopy-bark" x1="0" x2="1" y1="0" y2="0.15">
             <stop offset="0%" stopColor="#423225" />
@@ -347,24 +433,49 @@ export const SeasonalBackdrop: React.FC<SeasonalBackdropProps> = ({ seasonOverri
           />
         </defs>
 
-        {/* Seasonal Sky & Sun */}
+        {/* Seasonal Sky, Stars & Sun/Moon */}
         <rect width="1280" height="600" fill="url(#canopy-sky)" />
-        <circle cx="1058" cy="134" r="180" fill="url(#canopy-sun-glow)" />
-        <circle cx="1058" cy="134" r="54" fill={theme.sun} opacity="0.88" />
+        {dayLight.showStars && (
+          <g>
+            {stars.map((st) => (
+              <circle
+                key={st.id}
+                cx={st.x.toFixed(1)}
+                cy={st.y.toFixed(1)}
+                r={st.rad.toFixed(2)}
+                fill="#f6f0e2"
+                opacity={st.alpha.toFixed(2)}
+              />
+            ))}
+          </g>
+        )}
+        <circle cx="1058" cy={timeOfDay === 'dusk' || timeOfDay === 'dawn' ? 218 : 134} r="180" fill="url(#canopy-sun-glow)" />
+        <circle
+          cx="1058"
+          cy={timeOfDay === 'dusk' || timeOfDay === 'dawn' ? 218 : 134}
+          r={dayLight.celestial === 'moon' ? 42 : 54}
+          fill={dayLight.celestialColor}
+          opacity="0.9"
+        />
+        {dayLight.celestial === 'moon' && (
+          <circle cx="1076" cy="122" r="36" fill={skyColors[0]} opacity="0.92" />
+        )}
 
         {/* High thin clouds */}
-        <g fill="none" stroke={theme.sky[2]} strokeLinecap="round" opacity="0.58">
+        <g fill="none" stroke={skyColors[2]} strokeLinecap="round" opacity={timeOfDay === 'night' ? '0.2' : '0.58'}>
           <path d="M40 78q95 -14 176 0t160 -2" strokeWidth="3.2" />
           <path d="M240 112q90 -10 170 -2" strokeWidth="2.2" />
           <path d="M510 66q60 -9 130 -3" strokeWidth="2" />
           <path d="M1110 62q78 -8 152 -3" strokeWidth="3" />
         </g>
 
-        {/* Distant birds */}
-        <g fill="none" stroke="#5c4d3e" strokeWidth="1.6" strokeLinecap="round" opacity="0.65">
-          <path d="M535 142q8 -3 14 3q4 -8 12 -9" />
-          <path d="M578 124q6 -2 10 2q3 -5 9 -6" />
-        </g>
+        {/* Distant birds (day/dawn/dusk only) */}
+        {dayLight.showBirds && (
+          <g fill="none" stroke="#5c4d3e" strokeWidth="1.6" strokeLinecap="round" opacity="0.65">
+            <path d="M535 142q8 -3 14 3q4 -8 12 -9" />
+            <path d="M578 124q6 -2 10 2q3 -5 9 -6" />
+          </g>
+        )}
 
         {/* Layered Rolling Hills */}
         <path
@@ -474,6 +585,16 @@ export const SeasonalBackdrop: React.FC<SeasonalBackdropProps> = ({ seasonOverri
           />
         ))}
 
+        {/* Time-of-day atmospheric tint over hills */}
+        {dayLight.hillOpacity > 0 && (
+          <rect
+            width="1280"
+            height="600"
+            fill={dayLight.hillTint}
+            opacity={dayLight.hillOpacity}
+          />
+        )}
+
         {/* Subtle warm paper grain */}
         <rect width="1280" height="600" fill="url(#canopy-grain)" opacity="0.32" />
       </svg>
@@ -482,8 +603,7 @@ export const SeasonalBackdrop: React.FC<SeasonalBackdropProps> = ({ seasonOverri
       <div
         className="pointer-events-none absolute inset-0"
         style={{
-          background:
-            'linear-gradient(96deg, rgba(169,148,120,0.72) 0%, rgba(169,148,120,0.42) 38%, rgba(169,148,120,0.06) 72%, rgba(169,148,120,0) 100%)',
+          background: dayLight.wash,
         }}
       />
 
