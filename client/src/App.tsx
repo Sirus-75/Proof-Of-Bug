@@ -72,7 +72,7 @@ export const App: React.FC = () => {
   // Act 3: Wabi-Sabi Main Workspace (code upload + review) with live 3D FrogMascot
   return (
     <div
-      className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#a99478] text-[#271c14]"
+      className="relative flex min-h-screen w-full flex-col overflow-x-hidden bg-[#a99478] text-[#271c14] lg:h-screen lg:overflow-hidden"
       style={{ fontFamily: "'Zen Kaku Gothic New', sans-serif" }}
     >
       {/* Inline SVG Lighting & Grain Filters (feTurbulence + feDiffuseLighting) */}
@@ -214,8 +214,8 @@ export const App: React.FC = () => {
               onStartNewReview={() => void handleEndAndClear()}
             />
           ) : (
-            <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-hidden p-3 lg:grid-cols-12">
-              <div className="flex min-h-[300px] min-w-0 flex-col overflow-hidden lg:col-span-6">
+            <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 p-3 lg:grid-cols-12 lg:overflow-hidden">
+              <div className="flex min-h-[260px] min-w-0 flex-col overflow-hidden lg:col-span-6 lg:min-h-0">
                 <CodePanel
                   language={session.language}
                   originalCode={session.originalCode}
@@ -226,7 +226,7 @@ export const App: React.FC = () => {
                 />
               </div>
 
-              <div className="flex min-h-[360px] min-w-0 flex-col overflow-hidden lg:col-span-6">
+              <div className="flex min-h-[420px] min-w-0 flex-col overflow-hidden lg:col-span-6 lg:min-h-0">
                 <QuizPanel
                   activeFault={activeFault}
                   stage={session.stage}

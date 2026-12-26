@@ -93,17 +93,17 @@ export const ReceiptView: React.FC<ReceiptViewProps> = ({
           </div>
 
           {/* Big Bold Headline + Blue-Emerald Ribbon */}
-          <div className="mt-4 flex items-center justify-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#0b7dda] text-white shadow-md sm:h-12 sm:w-12">
-              <Check className="h-6 w-6" strokeWidth={3} />
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0b7dda] text-white shadow-md sm:h-12 sm:w-12">
+              <Check className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={3} />
             </span>
-            <h1 className="text-3xl font-black tracking-tight text-[#0d2140] sm:text-5xl">
+            <h1 className="text-2xl font-black tracking-tight text-[#0d2140] sm:text-5xl">
               Code Checkup
             </h1>
           </div>
 
           <div
-            className="mt-2 inline-block rounded-xl px-10 py-1.5 text-xl font-extrabold italic text-white shadow-[0_8px_18px_rgba(11,125,218,0.28)] sm:px-14 sm:text-2xl"
+            className="mt-2 inline-block rounded-xl px-8 py-1.5 text-lg font-extrabold italic text-white shadow-[0_8px_18px_rgba(11,125,218,0.28)] sm:px-14 sm:text-2xl"
             style={{
               background: 'linear-gradient(90deg, #0b7dda 0%, #28a6c9 52%, #44c475 100%)',
             }}

@@ -173,7 +173,7 @@ export const EnvelopeIntro: React.FC<EnvelopeIntroProps> = ({ onAccept }) => {
             style={{ perspective: 1200 }}
           >
             <motion.div
-              className="relative h-[240px] w-[350px] select-none sm:h-[300px] sm:w-[460px]"
+              className="relative h-[220px] w-[min(90vw,460px)] select-none sm:h-[300px]"
               style={{
                 rotateX: phase === 'closed' ? rotateX : 0,
                 rotateY: phase === 'closed' ? rotateY : 0,

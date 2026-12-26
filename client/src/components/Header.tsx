@@ -45,7 +45,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header
-      className="sticky top-0 z-30 flex h-16 w-full shrink-0 items-center justify-between gap-3 border-b border-[#804e30]/70 bg-[#a99478]/92 px-5 backdrop-blur-sm"
+      className="sticky top-0 z-30 flex min-h-14 w-full shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#804e30]/70 bg-[#a99478]/92 px-3 py-2 backdrop-blur-sm sm:h-16 sm:flex-nowrap sm:gap-3 sm:px-5"
       style={{ fontFamily: "'Zen Kaku Gothic New', sans-serif" }}
     >
       {/* Left: Brand + File Context */}

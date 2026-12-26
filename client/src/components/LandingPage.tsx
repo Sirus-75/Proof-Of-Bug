@@ -180,7 +180,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenApp }) => {
           </p>
 
           <h1
-            className="text-5xl leading-[1.06] tracking-[-0.02em] text-[#1a120c] sm:text-6xl"
+            className="text-4xl leading-[1.06] tracking-[-0.02em] text-[#1a120c] sm:text-6xl"
             style={{
               fontFamily: "'Shippori Mincho', serif",
               fontWeight: 800,
