@@ -30,13 +30,14 @@ export const EnvelopeIntro: React.FC<EnvelopeIntroProps> = ({ onAccept }) => {
 
   const dustMotes = useMemo(
     () =>
-      Array.from({ length: 28 }, (_, i) => ({
+      Array.from({ length: 64 }, (_, i) => ({
         id: i,
-        left: `${(i * 37.3) % 100}%`,
-        top: `${(i * 61.7) % 100}%`,
-        size: 1.5 + (i % 3) * 1.1,
-        duration: 7 + (i % 6) * 2.2,
-        delay: -(i % 7) * 1.4,
+        left: `${(i * 37.3 + (i % 7) * 5.3) % 100}%`,
+        top: `${(i * 61.7 + (i % 5) * 7.1) % 100}%`,
+        size: i % 4 === 0 ? 2.6 + (i % 2) * 1.1 : 1.1 + (i % 3) * 0.75,
+        duration: 6 + (i % 7) * 1.9,
+        delay: -(i % 10) * 1.2,
+        warmIvory: i % 3 === 0,
       })),
     []
   );
@@ -98,33 +99,71 @@ export const EnvelopeIntro: React.FC<EnvelopeIntroProps> = ({ onAccept }) => {
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
     >
-      {/* Ambient candlelit radial warmth */}
+      {/* Layered dark-academia atmospheric glow (soft obsidian depth + warm candlelit aura) */}
       <div
         className="pointer-events-none fixed inset-0"
         style={{
           background:
-            'radial-gradient(circle at 50% 42%, rgba(197, 160, 89, 0.12) 0%, rgba(11, 13, 19, 0) 58%)',
+            'radial-gradient(ellipse 80% 70% at 50% 46%, rgba(197, 160, 89, 0.16) 0%, rgba(120, 78, 34, 0.08) 38%, rgba(11, 13, 19, 0) 72%), radial-gradient(circle at 18% 20%, rgba(197, 160, 89, 0.06) 0%, transparent 45%), radial-gradient(circle at 82% 78%, rgba(139, 30, 30, 0.08) 0%, transparent 48%)',
         }}
         aria-hidden="true"
       />
 
-      {/* Subtle floating golden dust motes */}
+      {/* Breathing central candlelit halo behind the envelope */}
+      <motion.div
+        className="pointer-events-none fixed left-1/2 top-[47%] h-[520px] w-[760px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[90px]"
+        style={{
+          background:
+            'radial-gradient(ellipse at center, rgba(218, 174, 92, 0.22) 0%, rgba(168, 112, 46, 0.12) 42%, rgba(11, 13, 19, 0) 74%)',
+        }}
+        animate={{
+          opacity: [0.68, 0.96, 0.74, 0.68],
+          scale: [0.96, 1.04, 0.99, 0.96],
+        }}
+        transition={{ duration: 6.5, repeat: Infinity, ease: 'easeInOut' }}
+        aria-hidden="true"
+      />
+
+      {/* Subtle floating golden corner glows for balanced framing */}
+      <motion.div
+        className="pointer-events-none fixed -left-24 top-1/4 h-[380px] w-[380px] rounded-full blur-[100px]"
+        style={{
+          background: 'radial-gradient(circle, rgba(197, 160, 89, 0.11) 0%, transparent 70%)',
+        }}
+        animate={{ opacity: [0.45, 0.75, 0.45], y: [0, 18, 0] }}
+        transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
+        aria-hidden="true"
+      />
+      <motion.div
+        className="pointer-events-none fixed -right-24 bottom-1/5 h-[360px] w-[360px] rounded-full blur-[100px]"
+        style={{
+          background: 'radial-gradient(circle, rgba(155, 42, 42, 0.12) 0%, transparent 70%)',
+        }}
+        animate={{ opacity: [0.4, 0.72, 0.4], y: [0, -16, 0] }}
+        transition={{ duration: 10.5, repeat: Infinity, ease: 'easeInOut' }}
+        aria-hidden="true"
+      />
+
+      {/* Subtle floating golden dust motes & warm embers */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
         {dustMotes.map((m) => (
           <motion.span
             key={m.id}
-            className="absolute rounded-full bg-[#C5A059]"
+            className="absolute rounded-full"
             style={{
               left: m.left,
               top: m.top,
               width: m.size,
               height: m.size,
-              boxShadow: '0 0 8px rgba(197, 160, 89, 0.65)',
+              backgroundColor: m.warmIvory ? '#F4EBD9' : '#D9AE5B',
+              boxShadow: m.warmIvory
+                ? '0 0 8px rgba(244, 235, 217, 0.6)'
+                : '0 0 11px rgba(197, 160, 89, 0.78)',
             }}
             animate={{
-              y: [0, -34, 0],
-              x: [0, (m.id % 2 === 0 ? 1 : -1) * 14, 0],
-              opacity: [0.12, 0.55, 0.12],
+              y: [0, -38, 0],
+              x: [0, (m.id % 2 === 0 ? 1 : -1) * 16, 0],
+              opacity: [0.16, 0.72, 0.16],
             }}
             transition={{
               duration: m.duration,
