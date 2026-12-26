@@ -763,59 +763,72 @@ function heuristicAnalyzeCode(code: string, language: Language, filename?: strin
       }
     }
 
-    // 3. Off-by-one <= .length
+    // 3. Off-by-one <= .length (language-aware across Java, C/C++, C#, JS, TS, etc.)
     for (let i = 0; i < lines.length; i++) {
-      if (/<=\s*[\w.]+\.length\b/.test(lines[i])) {
+      const lengthMatch = lines[i].match(/([a-zA-Z_]\w*)\s*<=\s*([\w.]+\.length)\b/);
+      if (lengthMatch) {
+        const loopVar = lengthMatch[1];
+        const lengthExpr = lengthMatch[2];
+        const declMatch = lines[i].match(/for\s*\(\s*(int|long|size_t|let|var|const)\s+/);
+        const declKeyword =
+          declMatch?.[1] ??
+          (['java', 'c', 'cpp', 'csharp', 'kotlin'].includes(language) ? 'int' : 'let');
+        const isJsLike = language === 'javascript' || language === 'typescript';
+        const oobOutcome = isJsLike
+          ? 'undefined'
+          : 'an out-of-bounds exception / crash';
+        const loopAlt = isJsLike ? 'for...of' : 'enhanced for-each';
+
         found.push(
           makeFaultBundle({
             code,
-            title: 'Off-by-one loop bound (<= .length)',
+            title: `Off-by-one loop bound (<= ${lengthExpr})`,
             topic: 'Array index bounds',
             lineStart: i + 1,
             lineEnd: i + 1,
             severity: 'high',
-            summary: 'Arrays are zero-indexed, so iterating while `i <= arr.length` reads `undefined` on the final step.',
+            summary: `Arrays are zero-indexed, so iterating while ${loopVar} <= ${lengthExpr} accesses ${oobOutcome} on the final step.`,
             concepts: [
               {
                 key: 'bound',
                 label: 'Out-of-bounds final iteration',
-                description: 'Recognizes that the last valid index is `length - 1`, so `length` yields `undefined`.',
-                keywords: ['undefined', 'length - 1', 'off by one', 'off-by-one', 'out of bounds', 'zero-indexed', 'last index', 'extra'],
+                description: `Recognizes that the last valid index is ${lengthExpr} - 1, so reaching ${lengthExpr} triggers ${oobOutcome}.`,
+                keywords: ['undefined', 'exception', 'bounds', 'length - 1', 'off by one', 'off-by-one', 'out of bounds', 'zero-indexed', 'last index', 'extra', 'crash'],
               },
               {
                 key: 'fix',
                 label: 'Use strict < comparison',
-                description: 'Changes `<=` to `<` or switches to `for...of`.',
+                description: `Changes <= to < or switches to a ${loopAlt} loop.`,
                 keywords: ['<', 'strict', 'less than', 'for...of', 'foreach', 'length - 1'],
               },
             ],
-            prompt: 'Which loop header avoids the out-of-bounds read?',
+            prompt: `Which ${language.toUpperCase()} loop header avoids the out-of-bounds read?`,
             options: [
               {
                 id: 'a',
-                label: 'Use strict `< arr.length`',
-                code: `for (let i = 0; i < arr.length; i++)`,
+                label: `Use strict < ${lengthExpr}`,
+                code: `for (${declKeyword} ${loopVar} = 0; ${loopVar} < ${lengthExpr}; ${loopVar}++)`,
               },
               {
                 id: 'b',
-                label: 'Start index at 1 with `<= arr.length`',
-                code: `for (let i = 1; i <= arr.length; i++)`,
+                label: `Start index at 1 with <= ${lengthExpr}`,
+                code: `for (${declKeyword} ${loopVar} = 1; ${loopVar} <= ${lengthExpr}; ${loopVar}++)`,
               },
               {
                 id: 'c',
-                label: 'Keep `<= arr.length + 1`',
-                code: `for (let i = 0; i <= arr.length + 1; i++)`,
+                label: `Keep <= ${lengthExpr} + 1`,
+                code: `for (${declKeyword} ${loopVar} = 0; ${loopVar} <= ${lengthExpr} + 1; ${loopVar}++)`,
               },
             ],
             correctOptionId: 'a',
-            rationale: 'Valid indices run from `0` through `arr.length - 1`, so `i < arr.length` visits every element exactly once.',
+            rationale: `Valid indices run from 0 through ${lengthExpr} - 1, so ${loopVar} < ${lengthExpr} visits every element exactly once.`,
             hints: {
-              concept: 'Check the first and last valid index of a zero-based array of length 3.',
+              concept: 'Check the first and last valid index of a zero-based array.',
               line: `Look closely at the comparison operator on line ${i + 1}.`,
-              clue: 'Replace `<=` with `<` so the loop stops before reaching `arr.length`.',
+              clue: `Replace <= with < so the loop stops before reaching ${lengthExpr}.`,
             },
             wrongOptionHints: {
-              b: 'Starting at index 1 skips element 0 and still hits `undefined` at index `arr.length`.',
+              b: `Starting at index 1 skips element 0 and still hits ${oobOutcome} at index ${lengthExpr}.`,
               c: 'Adding 1 reads even further past the end of the array.',
             },
           })
@@ -824,7 +837,8 @@ function heuristicAnalyzeCode(code: string, language: Language, filename?: strin
       }
     }
 
-    // 4. Loose equality == / !=
+    // 4. Loose equality == / != (JavaScript / TypeScript only)
+    if (language === 'javascript' || language === 'typescript')
     for (let i = 0; i < lines.length; i++) {
       if (/[^=!]==[^=]|!=[^=]/.test(lines[i]) && !lines[i].trim().startsWith('//')) {
         found.push(
