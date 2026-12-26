@@ -22,11 +22,13 @@ export const EnvelopeIntro: React.FC<EnvelopeIntroProps> = ({ onAccept }) => {
   const [recipientName, setRecipientName] = useState('A. Developer');
   const [recipientAddress, setRecipientAddress] = useState('The Terminal at Midnight\nDesk Four, Quiet Study');
 
-  // 3D mouse-tracking tilt for closed envelope
+  // 3D mouse-tracking tilt for closed envelope (responsive, smooth 60fps)
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
-  const rotateX = useSpring(useTransform(mouseY, [-0.5, 0.5], [10, -10]), { stiffness: 120, damping: 18 });
-  const rotateY = useSpring(useTransform(mouseX, [-0.5, 0.5], [-12, 12]), { stiffness: 120, damping: 18 });
+  const rotateX = useSpring(useTransform(mouseY, [-0.5, 0.5], [14, -14]), { stiffness: 180, damping: 20 });
+  const rotateY = useSpring(useTransform(mouseX, [-0.5, 0.5], [-16, 16]), { stiffness: 180, damping: 20 });
+  const shiftX = useSpring(useTransform(mouseX, [-0.5, 0.5], [-10, 10]), { stiffness: 180, damping: 22 });
+  const shiftY = useSpring(useTransform(mouseY, [-0.5, 0.5], [-8, 8]), { stiffness: 180, damping: 22 });
 
   const dustMotes = useMemo(
     () =>
@@ -109,38 +111,32 @@ export const EnvelopeIntro: React.FC<EnvelopeIntroProps> = ({ onAccept }) => {
         aria-hidden="true"
       />
 
-      {/* Breathing central candlelit halo behind the envelope */}
+      {/* Breathing central candlelit halo behind the envelope (pure radial gradient, zero blur cost) */}
       <motion.div
-        className="pointer-events-none fixed left-1/2 top-[47%] h-[520px] w-[760px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[90px]"
+        className="pointer-events-none fixed inset-0"
         style={{
           background:
-            'radial-gradient(ellipse at center, rgba(218, 174, 92, 0.22) 0%, rgba(168, 112, 46, 0.12) 42%, rgba(11, 13, 19, 0) 74%)',
+            'radial-gradient(ellipse 46% 42% at 50% 47%, rgba(218, 174, 92, 0.24) 0%, rgba(168, 112, 46, 0.11) 44%, rgba(11, 13, 19, 0) 76%)',
+          willChange: 'opacity, transform',
         }}
         animate={{
-          opacity: [0.68, 0.96, 0.74, 0.68],
-          scale: [0.96, 1.04, 0.99, 0.96],
+          opacity: [0.68, 1, 0.74, 0.68],
+          scale: [0.97, 1.04, 0.99, 0.97],
         }}
         transition={{ duration: 6.5, repeat: Infinity, ease: 'easeInOut' }}
         aria-hidden="true"
       />
 
-      {/* Subtle floating golden corner glows for balanced framing */}
+      {/* Subtle golden & crimson corner auras (pure radial gradients) */}
       <motion.div
-        className="pointer-events-none fixed -left-24 top-1/4 h-[380px] w-[380px] rounded-full blur-[100px]"
+        className="pointer-events-none fixed inset-0"
         style={{
-          background: 'radial-gradient(circle, rgba(197, 160, 89, 0.11) 0%, transparent 70%)',
+          background:
+            'radial-gradient(circle 340px at 8% 34%, rgba(197, 160, 89, 0.12) 0%, transparent 72%), radial-gradient(circle 360px at 92% 76%, rgba(155, 42, 42, 0.13) 0%, transparent 72%)',
+          willChange: 'opacity',
         }}
-        animate={{ opacity: [0.45, 0.75, 0.45], y: [0, 18, 0] }}
+        animate={{ opacity: [0.55, 0.95, 0.55] }}
         transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
-        aria-hidden="true"
-      />
-      <motion.div
-        className="pointer-events-none fixed -right-24 bottom-1/5 h-[360px] w-[360px] rounded-full blur-[100px]"
-        style={{
-          background: 'radial-gradient(circle, rgba(155, 42, 42, 0.12) 0%, transparent 70%)',
-        }}
-        animate={{ opacity: [0.4, 0.72, 0.4], y: [0, -16, 0] }}
-        transition={{ duration: 10.5, repeat: Infinity, ease: 'easeInOut' }}
         aria-hidden="true"
       />
 
@@ -153,17 +149,17 @@ export const EnvelopeIntro: React.FC<EnvelopeIntroProps> = ({ onAccept }) => {
             style={{
               left: m.left,
               top: m.top,
-              width: m.size,
-              height: m.size,
-              backgroundColor: m.warmIvory ? '#F4EBD9' : '#D9AE5B',
-              boxShadow: m.warmIvory
-                ? '0 0 8px rgba(244, 235, 217, 0.6)'
-                : '0 0 11px rgba(197, 160, 89, 0.78)',
+              width: m.size * 2.2,
+              height: m.size * 2.2,
+              background: m.warmIvory
+                ? 'radial-gradient(circle, rgba(244,235,217,0.95) 0%, rgba(244,235,217,0.28) 45%, transparent 75%)'
+                : 'radial-gradient(circle, rgba(217,174,91,0.95) 0%, rgba(197,160,89,0.34) 45%, transparent 75%)',
+              willChange: 'transform, opacity',
             }}
             animate={{
               y: [0, -38, 0],
               x: [0, (m.id % 2 === 0 ? 1 : -1) * 16, 0],
-              opacity: [0.16, 0.72, 0.16],
+              opacity: [0.22, 0.85, 0.22],
             }}
             transition={{
               duration: m.duration,
@@ -214,10 +210,14 @@ export const EnvelopeIntro: React.FC<EnvelopeIntroProps> = ({ onAccept }) => {
             <motion.div
               className="relative h-[220px] w-[min(90vw,460px)] select-none sm:h-[300px]"
               style={{
+                transformPerspective: 1200,
+                x: phase === 'closed' ? shiftX : 0,
+                y: phase === 'closed' ? shiftY : 0,
                 rotateX: phase === 'closed' ? rotateX : 0,
                 rotateY: phase === 'closed' ? rotateY : 0,
                 rotateZ: phase === 'closed' ? -1.8 : 0,
                 transformStyle: 'preserve-3d',
+                willChange: 'transform',
               }}
             >
               {/* Envelope Body (aged parchment) */}
