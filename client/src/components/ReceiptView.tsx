@@ -1,194 +1,207 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 import {
+  Award,
   CheckCircle2,
   Download,
+  Printer,
   RotateCcw,
-  ShieldCheck,
-  Sparkles,
-  MessageSquareCode,
-  Code2,
-  FileJson,
-  FileText,
   Trash2,
 } from 'lucide-react';
 import type { KnowledgeReceipt } from '../lib/types';
 
 export interface ReceiptViewProps {
   receipt: KnowledgeReceipt;
-  onDownloadReceipt: (format: 'json' | 'md') => void;
+  onDownloadCertificate: () => void;
   onStartNewReview: () => void;
 }
 
 export const ReceiptView: React.FC<ReceiptViewProps> = ({
   receipt,
-  onDownloadReceipt,
+  onDownloadCertificate,
   onStartNewReview,
 }) => {
+  const dateStr = new Date(receipt.approvedAt).toLocaleDateString(undefined, {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col px-4 py-8 md:px-6 lg:py-10">
-      <div className="overflow-hidden rounded-2xl border border-emerald-500/30 bg-[#0F172A] shadow-emeraldGlow">
-        {/* Header Banner */}
-        <div className="flex flex-col gap-4 border-b border-slate-800 bg-gradient-to-r from-emerald-950/50 via-[#0F172A] to-indigo-950/40 px-6 py-6 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-500/15 text-emerald-300">
-              <ShieldCheck className="h-6 w-6" strokeWidth={2.2} />
+    <div
+      className="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center px-4 py-8 md:px-6 lg:py-10"
+      style={{ fontFamily: "'Zen Kaku Gothic New', sans-serif" }}
+    >
+      {/* Parchment Certificate Frame */}
+      <motion.div
+        initial={{ opacity: 0, y: 18, scale: 0.97 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+        className="w-full border-[3px] border-[#804e30] bg-gradient-to-br from-[#f5ecdc] via-[#eadbc0] to-[#dfd0b2] p-3.5 text-[#271c14] shadow-[0_24px_60px_rgba(39,28,20,0.45)] sm:p-5"
+        style={{ borderRadius: '10px 14px 12px 8px' }}
+      >
+        <div className="border-[1.5px] border-[#cb922a] px-6 py-8 sm:px-10 sm:py-10">
+          {/* Certificate Header */}
+          <div className="flex flex-col items-center text-center">
+            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.24em] text-[#804e30]">
+              <Award className="h-4 w-4 text-[#cb922a]" />
+              <span>ProofOfBug · Verified Understanding</span>
+            </div>
+
+            <h1
+              className="mt-3 text-3xl font-bold tracking-wide text-[#1a472a] sm:text-4xl"
+              style={{ fontFamily: "'Cinzel Decorative', Georgia, serif" }}
+            >
+              Certificate of Mastery
+            </h1>
+
+            <p
+              className="mt-2 max-w-xl text-base italic text-[#5c4738] sm:text-lg"
+              style={{ fontFamily: "'Cormorant Garamond', Georgia, serif" }}
+            >
+              Every fault identified below was diagnosed, reasoned through, and verified without
+              shortcuts.
+            </p>
+
+            <div className="mt-5 inline-flex flex-wrap items-center justify-center gap-2 rounded-md border border-[#804e30]/60 bg-[#362b24] px-5 py-2 font-mono text-xs font-bold tracking-wide text-[#f3e7d0]">
+              <span>{receipt.filename || receipt.title}</span>
+              <span className="text-[#cb922a]">·</span>
+              <span className="uppercase">{receipt.language}</span>
+            </div>
+          </div>
+
+          {/* Key Stats Band */}
+          <div className="my-7 grid grid-cols-2 gap-4 border-y border-[#cb922a]/55 py-4 text-center sm:grid-cols-4">
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#804e30]">
+                Mastery Score
+              </div>
+              <div className="mt-1 font-mono text-2xl font-bold text-[#271c14]">
+                {receipt.masteryScore}
+                <span className="text-sm font-medium text-[#5c4738]">/100</span>
+              </div>
             </div>
             <div>
-              <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-emerald-300">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Merge Approved
-                </span>
-                {receipt.dataClearedOnServer && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-800/80 px-2.5 py-0.5 text-[10px] font-medium text-slate-300">
-                    <Trash2 className="h-3 w-3 text-emerald-400" />
-                    Session data cleared from server
-                  </span>
-                )}
+              <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#804e30]">
+                Faults Verified
               </div>
-              <h1 className="text-xl font-bold tracking-tight text-slate-50 md:text-2xl">
-                {receipt.filename || receipt.title}
-              </h1>
-              <p className="mt-0.5 text-xs text-slate-400">
-                Receipt <span className="font-mono text-slate-300">#{receipt.id}</span> ·{' '}
-                {receipt.language} · {new Date(receipt.approvedAt).toLocaleString()}
-              </p>
+              <div className="mt-1 font-mono text-2xl font-bold text-[#271c14]">
+                {receipt.faultsMastered.length}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#804e30]">
+                Questions
+              </div>
+              <div className="mt-1 font-mono text-2xl font-bold text-[#271c14]">
+                {receipt.totalQuestions}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#804e30]">
+                Depth Reached
+              </div>
+              <div className="mt-1 text-xl font-bold text-[#271c14]">
+                {receipt.highestDepthReached}
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-col items-start sm:items-end">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
-              Mastery Score
-            </span>
-            <span className="font-mono text-3xl font-bold text-emerald-400">
-              {receipt.masteryScore}
-              <span className="text-base font-medium text-slate-500">/100</span>
-            </span>
-          </div>
-        </div>
-
-        {/* Summary Metrics */}
-        <div className="grid grid-cols-2 divide-x divide-y divide-slate-800 border-b border-slate-800 sm:grid-cols-4 sm:divide-y-0">
-          <div className="flex flex-col gap-1 p-4">
-            <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-              Faults Mastered
-            </span>
-            <span className="font-mono text-lg font-semibold text-slate-100">
-              {receipt.faultsMastered.length}
-            </span>
-          </div>
-          <div className="flex flex-col gap-1 p-4">
-            <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
-              <MessageSquareCode className="h-3.5 w-3.5 text-indigo-400" />
-              Questions Answered
-            </span>
-            <span className="font-mono text-lg font-semibold text-slate-100">
-              {receipt.totalQuestions}
-            </span>
-          </div>
-          <div className="flex flex-col gap-1 p-4">
-            <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
-              <Code2 className="h-3.5 w-3.5 text-violet-400" />
-              Choices Verified
-            </span>
-            <span className="font-mono text-lg font-semibold text-slate-100">
-              {receipt.totalCodeChoicesVerified}
-            </span>
-          </div>
-          <div className="flex flex-col gap-1 p-4">
-            <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
-              <Sparkles className="h-3.5 w-3.5 text-sky-400" />
-              Depth Reached
-            </span>
-            <span className="text-lg font-semibold text-slate-100">
-              {receipt.highestDepthReached}
-            </span>
-          </div>
-        </div>
-
-        {/* Fault-by-Fault Breakdown */}
-        <div className="space-y-4 p-6">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Verified Fault Breakdown
-          </h2>
-
-          <div className="space-y-2.5">
+          {/* Verified Faults Ledger */}
+          <div className="space-y-2">
             {receipt.faultsMastered.map((fault, idx) => (
               <div
                 key={fault.id}
-                className="flex flex-col gap-2 rounded-xl border border-slate-800 bg-[#0B0F17] p-4 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-1.5 border-b border-[#804e30]/20 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between"
               >
-                <div className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                <div className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#1a472a]" />
                   <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-[11px] text-indigo-300">
-                        Fault {idx + 1}
-                      </span>
-                      <span className="text-sm font-semibold text-slate-100">{fault.title}</span>
-                      <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
-                        {fault.topic}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 font-mono text-[11px] text-slate-500">
-                      Lines {fault.lineStart}–{fault.lineEnd} · Depth: {fault.escalationLevel}
-                    </p>
+                    <span className="font-mono text-xs font-bold text-[#804e30]">
+                      0{idx + 1} ·{' '}
+                    </span>
+                    <span className="font-semibold text-[#271c14]">{fault.title}</span>
+                    <span className="ml-2 text-xs text-[#5c4738]">({fault.topic})</span>
                   </div>
                 </div>
-
-                <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 sm:justify-end">
-                  <span className="rounded border border-slate-800 bg-[#0F172A] px-2 py-0.5 font-mono">
-                    {fault.questionCount} Qs
-                  </span>
-                  <span className="rounded border border-slate-800 bg-[#0F172A] px-2 py-0.5 font-mono">
-                    {fault.codeChoiceAttempts} choice {fault.codeChoiceAttempts === 1 ? 'try' : 'tries'}
-                  </span>
-                  {fault.misconceptionsResolved > 0 && (
-                    <span className="rounded border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 font-mono text-emerald-300">
-                      {fault.misconceptionsResolved} resolved
-                    </span>
-                  )}
+                <div className="font-mono text-[11px] text-[#5c4738] sm:text-right">
+                  L{fault.lineStart}
+                  {fault.lineEnd !== fault.lineStart ? `–${fault.lineEnd}` : ''} ·{' '}
+                  {fault.questionCount} Qs · {fault.escalationLevel}
                 </div>
               </div>
             ))}
           </div>
 
-          {/* Actions */}
-          <div className="flex flex-col gap-3 border-t border-slate-800 pt-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-2">
+          {/* Signature & Seal Footer */}
+          <div className="mt-8 flex flex-wrap items-end justify-between gap-4 border-t border-[#804e30]/30 pt-5">
+            <div>
+              <div
+                className="text-3xl leading-none text-[#1a472a]"
+                style={{ fontFamily: "'Pinyon Script', cursive" }}
+              >
+                ProofOfBug Reviewer
+              </div>
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#5c4738]">
+                <span className="font-mono">Receipt #{receipt.id}</span>
+                <span>·</span>
+                <span>{dateStr}</span>
+                {receipt.dataClearedOnServer && (
+                  <>
+                    <span>·</span>
+                    <span className="inline-flex items-center gap-1 text-[#1a472a]">
+                      <Trash2 className="h-3 w-3" />
+                      Session data cleared
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div
+              className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#cb922a] text-2xl font-bold text-[#f3e7d0] shadow-lg"
+              style={{
+                background: 'radial-gradient(circle at 35% 30%, #b83232, #8b1e1e 60%, #5a1010)',
+                fontFamily: "'Cinzel Decorative', Georgia, serif",
+              }}
+              aria-hidden="true"
+            >
+              P
+            </div>
+          </div>
+
+          {/* Action Buttons — Certificate Download + Print/PDF + New Review (No JSON!) */}
+          <div className="mt-8 flex flex-col gap-3 border-t border-[#804e30]/20 pt-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
-                onClick={() => onDownloadReceipt('md')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-medium text-slate-100 transition hover:border-slate-600 hover:bg-slate-700"
+                onClick={onDownloadCertificate}
+                className="neo-clay inline-flex items-center gap-2 rounded-lg border border-[#804e30] bg-[#362b24] px-5 py-2.5 text-xs font-bold tracking-wide text-[#f3e7d0] transition hover:bg-[#271c14]"
               >
-                <FileText className="h-3.5 w-3.5 text-indigo-400" />
-                <Download className="h-3.5 w-3.5" />
-                <span>Download Markdown</span>
+                <Download className="h-3.5 w-3.5 text-[#cb922a]" />
+                <span>Download Certificate</span>
               </button>
               <button
                 type="button"
-                onClick={() => onDownloadReceipt('json')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-medium text-slate-300 transition hover:border-slate-600 hover:bg-slate-800 hover:text-white"
+                onClick={() => window.print()}
+                className="neo-clay inline-flex items-center gap-1.5 rounded-lg border border-[#804e30] bg-[#d6cbb6] px-4 py-2.5 text-xs font-bold text-[#271c14] transition hover:bg-[#cfc2a9]"
               >
-                <FileJson className="h-3.5 w-3.5 text-sky-400" />
-                <span>Download JSON</span>
+                <Printer className="h-3.5 w-3.5 text-[#804e30]" />
+                <span>Print / Save PDF</span>
               </button>
             </div>
 
             <button
               type="button"
               onClick={onStartNewReview}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-500"
+              className="neo-clay inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#804e30] bg-[#1a472a] px-5 py-2.5 text-xs font-bold text-[#f3e7d0] transition hover:bg-[#225a35]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Start New Review</span>
             </button>
           </div>
         </div>
-      </div>
-
-      <p className="mt-4 text-center text-xs text-slate-500">{receipt.tagline}</p>
+      </motion.div>
     </div>
   );
 };

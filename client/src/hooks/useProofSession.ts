@@ -350,9 +350,9 @@ export function useProofSession(): UseProofSessionReturn {
   }, []);
 
   const downloadReceipt = useCallback(
-    (format: 'json' | 'md' = 'md') => {
+    (_format: 'json' | 'md' = 'md') => {
       if (!session?.receipt) return;
-      downloadKnowledgeReceipt(session.receipt, format);
+      downloadKnowledgeReceipt(session.receipt);
     },
     [session?.receipt],
   );

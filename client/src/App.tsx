@@ -210,7 +210,7 @@ export const App: React.FC = () => {
           ) : session.stage === 'approved' && session.receipt ? (
             <ReceiptView
               receipt={session.receipt}
-              onDownloadReceipt={(format) => downloadReceipt(format)}
+              onDownloadCertificate={() => downloadReceipt('md')}
               onStartNewReview={() => void handleEndAndClear()}
             />
           ) : (
