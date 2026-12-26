@@ -22,3 +22,7 @@ server/data/
 npm-debug.log*
 .DS_Store
 Thumbs.db
+
+# Keep example env template local only
+server/.env.example
+*.env.example
