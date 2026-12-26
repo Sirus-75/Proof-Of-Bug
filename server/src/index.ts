@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
+import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { dbStore } from './store.js';
 import {
@@ -40,6 +41,28 @@ const HINT_COSTS: Record<HintTier, number> = {
 };
 
 const app = express();
+// Trust proxy headers (Vercel / Render / Railway) so rate limiting uses the real visitor IP
+app.set('trust proxy', 1);
+
+const analyzeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 12,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: {
+    error: 'Too many code analysis requests from this IP. Please wait a few minutes and try again.',
+  },
+});
+
+const messageLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: {
+    error: 'Too many review messages from this IP. Please slow down and try again shortly.',
+  },
+});
 
 // CORS configured via CLIENT_ORIGIN (supports comma-separated origins)
 const allowedOrigins = (process.env.CLIENT_ORIGIN ?? '')
@@ -215,6 +238,7 @@ app.get('/api/health', (_req: Request, res: Response) => {
 // 2. Analyze code and detect ALL faults
 app.post(
   '/api/sessions/analyze',
+  analyzeLimiter,
   asyncHandler(async (req: Request, res: Response) => {
     const parsed = AnalyzeSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -352,6 +376,7 @@ app.post(
 // 4. Adaptive questioning turn (no fixed question count)
 app.post(
   '/api/sessions/:id/message',
+  messageLimiter,
   asyncHandler(async (req: Request, res: Response) => {
     const id = String(req.params.id);
     const record = await dbStore.getSession(id);
