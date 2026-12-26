@@ -11,6 +11,7 @@ import { CodePanel } from './components/CodePanel';
 import { ReviewChat } from './components/ReviewChat';
 import { ReviewTraceDrawer } from './components/ReviewTraceDrawer';
 import { ReceiptView } from './components/ReceiptView';
+import { SeasonalBackdrop } from './components/SeasonalBackdrop';
 import { FrogMascot, type FrogMascotState } from '@/components/ui/ai-agent-mascot';
 
 type AppView = 'envelope' | 'landing' | 'workspace';
@@ -125,6 +126,9 @@ export const App: React.FC = () => {
         }}
         aria-hidden="true"
       />
+
+      {/* Seasonal background tree, sliding transparent mirror sheen & falling leaves */}
+      <SeasonalBackdrop />
 
       <div className="relative z-10 flex h-full w-full flex-col">
         <Header

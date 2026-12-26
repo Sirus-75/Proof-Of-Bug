@@ -190,6 +190,21 @@ export const IntakeView: React.FC<IntakeViewProps> = ({
               aria-hidden="true"
             />
 
+            {/* Sliding transparent mirror sheen across the clay frame edge */}
+            <div
+              className="pointer-events-none absolute inset-0 z-20 overflow-hidden"
+              aria-hidden="true"
+            >
+              <div
+                className="h-full w-1/3 -skew-x-12 animate-[ws-mirror_9s_ease-in-out_infinite]"
+                style={{
+                  background:
+                    'linear-gradient(90deg, transparent 0%, rgba(255,250,240,0.06) 40%, rgba(255,250,240,0.18) 50%, rgba(255,250,240,0.06) 60%, transparent 100%)',
+                }}
+              />
+              <style>{`@keyframes ws-mirror { 0%, 100% { transform: translateX(-120%) skewX(-12deg); opacity: 0; } 25% { opacity: 1; } 55% { transform: translateX(360%) skewX(-12deg); opacity: 0.9; } 70% { opacity: 0; } }`}</style>
+            </div>
+
             {/* Single honest flaw mended in plain sight (#cb922a) on the bottom-right rim */}
             <svg
               viewBox="0 0 120 120"
