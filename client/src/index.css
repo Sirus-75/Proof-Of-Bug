@@ -1,0 +1,81 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: #0b0f17;
+    color: #e2e8f0;
+  }
+
+  * {
+    border-color: #1e293b;
+  }
+}
+
+/* Custom crisp scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.3);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.45);
+}
+
+/* CodeMirror theme polish */
+.cm-editor {
+  height: 100%;
+  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace !important;
+  font-size: 13px !important;
+  background-color: #0b101b !important;
+}
+
+.cm-editor .cm-gutters {
+  background-color: #090d16 !important;
+  border-right: 1px solid #1e293b !important;
+  color: #475569 !important;
+}
+
+.cm-editor .cm-activeLineGutter {
+  background-color: rgba(99, 102, 241, 0.08) !important;
+  color: #94a3b8 !important;
+}
+
+.cm-editor .cm-activeLine {
+  background-color: rgba(99, 102, 241, 0.05) !important;
+}
+
+.cm-suspicious-line {
+  background-color: rgba(245, 158, 11, 0.14) !important;
+  border-left: 3px solid #f59e0b !important;
+}
+
+.cm-suspicious-line .cm-lineNumbers .cm-gutterElement {
+  color: #fbbf24 !important;
+  font-weight: 600;
+}
+
+.cm-editor.cm-focused {
+  outline: none !important;
+}
+
+/* Print styles for Knowledge Receipt */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+}
