@@ -63,6 +63,52 @@ export interface PublicCodeChallenge {
   lastWrongOptionId?: string | null;
 }
 
+export type QuizStageLabel =
+  | 'Recall'
+  | 'Understanding'
+  | 'Application'
+  | 'Prediction'
+  | 'Diagnosis'
+  | 'Reasoning'
+  | 'Verification';
+
+export interface QuizOptionPublic {
+  id: string;
+  label: string;
+}
+
+export interface QuizQuestionPublic {
+  id: string;
+  kind: 'mcq' | 'reasoning';
+  stageLabel: QuizStageLabel;
+  questionNumber: number;
+  prompt: string;
+  options?: QuizOptionPublic[];
+  canSkip?: boolean;
+}
+
+export interface QuizHistoryEntry {
+  questionId: string;
+  kind: 'mcq' | 'reasoning';
+  stageLabel: QuizStageLabel;
+  prompt: string;
+  correct: boolean;
+  skipped?: boolean;
+  explanation?: string;
+}
+
+export interface QuizFeedback {
+  questionId: string;
+  correct: boolean;
+  selectedOptionId?: string;
+  correctOptionId?: string;
+  explanation: string;
+  misconception?: string | null;
+  skipped?: boolean;
+  movedToReasoning?: boolean;
+  movedToCodeChoice?: boolean;
+}
+
 export interface FaultItem {
   id: string;
   title: string;
@@ -78,6 +124,12 @@ export interface FaultItem {
   escalationLevel: DepthLevel;
   misconceptions: FaultMisconception[];
   codeChallenge: PublicCodeChallenge;
+  currentQuestion?: QuizQuestionPublic | null;
+  quizHistory?: QuizHistoryEntry[];
+  quizCorrectCount?: number;
+  quizWrongCount?: number;
+  mcqAllCorrect?: boolean;
+  lastQuizFeedback?: QuizFeedback | null;
   masteredAt?: string;
 }
 
@@ -219,6 +271,15 @@ export interface InternalFaultSecrets {
     explanation: string;
   }>;
   wrongOptionHints: Record<string, string>;
+  activeQuizAnswer?: {
+    questionId: string;
+    kind: 'mcq' | 'reasoning';
+    stageLabel: QuizStageLabel;
+    correctOptionId?: string;
+    explanation: string;
+    wrongExplanations?: Record<string, string>;
+    reasoningKeywords?: string[];
+  };
 }
 
 export interface StoredSessionRecord {

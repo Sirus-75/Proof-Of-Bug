@@ -8,6 +8,8 @@ import {
   sendMessage as apiSendMessage,
   submitCodeChoice as apiSubmitCodeChoice,
   submitMastery as apiSubmitMastery,
+  submitQuizAnswer as apiSubmitQuizAnswer,
+  type QuizAnswerRequest,
 } from '../lib/api';
 import { runJsTrace } from '../lib/jsRunner';
 import { runPythonTrace } from '../lib/pyodideRunner';
@@ -19,6 +21,7 @@ import type {
   HealthResponse,
   HintResponse,
   Language,
+  QuizFeedback,
   SessionState,
   ToolResult,
 } from '../lib/types';
@@ -33,12 +36,14 @@ export interface ProofSessionState {
   error: string | null;
   traceDrawerOpen: boolean;
   lastCodeChoiceFeedback: CodeChoiceFeedback | null;
+  lastQuizFeedback: QuizFeedback | null;
 }
 
 export interface ProofSessionActions {
   analyzeCode: (payload: AnalyzeCodeRequest) => Promise<SessionState | null>;
   submitMastery: (topicMastery: Record<string, number>) => Promise<SessionState | null>;
   sendMessage: (message: string) => Promise<SessionState | null>;
+  submitQuizAnswer: (payload: QuizAnswerRequest) => Promise<QuizFeedback | null>;
   submitCodeChoice: (payload: CodeChoiceRequest) => Promise<CodeChoiceFeedback | null>;
   requestHint: () => Promise<HintResponse | null>;
   runTraceNow: (codeOverride?: string) => Promise<ToolResult | null>;
@@ -67,6 +72,7 @@ export function useProofSession(): UseProofSessionReturn {
   const [error, setError] = useState<string | null>(null);
   const [traceDrawerOpen, setTraceDrawerOpen] = useState<boolean>(false);
   const [lastCodeChoiceFeedback, setLastCodeChoiceFeedback] = useState<CodeChoiceFeedback | null>(null);
+  const [lastQuizFeedback, setLastQuizFeedback] = useState<QuizFeedback | null>(null);
 
   const handledToolIdsRef = useRef<Set<string>>(new Set());
   const sessionRef = useRef<SessionState | null>(null);
@@ -241,6 +247,30 @@ export function useProofSession(): UseProofSessionReturn {
     [session],
   );
 
+  const submitQuizAnswer = useCallback(
+    async (payload: QuizAnswerRequest): Promise<QuizFeedback | null> => {
+      if (!session) return null;
+      setSending(true);
+      setError(null);
+      try {
+        const response = await apiSubmitQuizAnswer(session.id, payload);
+        if (!mountedRef.current) return null;
+        setSession(response.session);
+        setLastQuizFeedback(response.feedback);
+        return response.feedback;
+      } catch (err: unknown) {
+        if (!mountedRef.current) return null;
+        setError(toErrorMessage(err));
+        return null;
+      } finally {
+        if (mountedRef.current) {
+          setSending(false);
+        }
+      }
+    },
+    [session],
+  );
+
   const submitCodeChoice = useCallback(
     async (payload: CodeChoiceRequest): Promise<CodeChoiceFeedback | null> => {
       if (!session) return null;
@@ -341,9 +371,11 @@ export function useProofSession(): UseProofSessionReturn {
     error,
     traceDrawerOpen,
     lastCodeChoiceFeedback,
+    lastQuizFeedback,
     analyzeCode,
     submitMastery,
     sendMessage,
+    submitQuizAnswer,
     submitCodeChoice,
     requestHint,
     runTraceNow,

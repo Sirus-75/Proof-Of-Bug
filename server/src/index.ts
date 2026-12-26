@@ -14,9 +14,9 @@ import {
   depthFromMastery,
   evaluateTurn,
   evaluateWrongCodeChoice,
-  generateOpeningQuestion,
   isAiReady,
 } from './orchestrator.js';
+import { formatHistoryEntry, generateNextQuizQuestion } from './quizEngine.js';
 import {
   ChatMessage,
   CodeChoiceFeedback,
@@ -26,6 +26,7 @@ import {
   HintTier,
   KnowledgeReceipt,
   MessageKind,
+  QuizFeedback,
   SessionState,
   StoredSessionRecord,
   TraceEntry,
@@ -224,6 +225,12 @@ const CodeChoiceSchema = z.object({
   reasoning: z.string().max(2000).optional(),
 });
 
+const QuizAnswerSchema = z.object({
+  selectedOptionId: z.string().min(1).optional(),
+  reasoningText: z.string().max(2000).optional(),
+  skip: z.boolean().optional(),
+});
+
 // 1. Health endpoint
 app.get('/api/health', (_req: Request, res: Response) => {
   const payload: HealthResponse = {
@@ -353,12 +360,27 @@ app.post(
       firstFault.status = 'active';
       firstFault.escalationLevel = depthFromMastery(faultScore);
       firstFault.questionCount = 1;
+      firstFault.quizCorrectCount = 0;
+      firstFault.quizWrongCount = 0;
+      firstFault.mcqAllCorrect = true;
+      firstFault.quizHistory = [];
+      firstFault.lastQuizFeedback = null;
       state.stage = 'questioning';
       state.nextHintTier = nextHintForFault(record.faultHintsUsed[firstFault.id] ?? []);
 
-      const opening = generateOpeningQuestion(firstFault, faultScore);
+      const qBundle = await generateNextQuizQuestion(
+        state.originalCode,
+        state.language,
+        firstFault,
+        faultScore
+      );
+      firstFault.currentQuestion = qBundle.question;
+      record.secrets[firstFault.id].activeQuizAnswer = qBundle.secret;
+
       state.messages.push(
-        makeMessage('reviewer', opening, 'question', 'questioning', { faultId: firstFault.id })
+        makeMessage('reviewer', qBundle.question.prompt, 'question', 'questioning', {
+          faultId: firstFault.id,
+        })
       );
       state.traceHistory.push(
         makeTrace({
@@ -506,6 +528,207 @@ app.post(
   })
 );
 
+// 4b. Adaptive Quiz & Reasoning Answer Endpoint (dynamic count, MCQ -> Reasoning -> Code Choice)
+app.post(
+  '/api/sessions/:id/quiz-answer',
+  messageLimiter,
+  asyncHandler(async (req: Request, res: Response) => {
+    const id = String(req.params.id);
+    const record = await dbStore.getSession(id);
+    if (!record) {
+      res.status(404).json({ error: 'Session not found or already cleared.' });
+      return;
+    }
+
+    const parsed = QuizAnswerSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid quiz answer payload', details: parsed.error.flatten() });
+      return;
+    }
+
+    const { state } = record;
+    const fault = currentFaultOf(state);
+    if (!fault || !fault.currentQuestion) {
+      res.status(409).json({ error: 'No active quiz question for this session.' });
+      return;
+    }
+
+    const secret = record.secrets[fault.id];
+    const activeSecret = secret?.activeQuizAnswer;
+    const q = fault.currentQuestion;
+    if (!secret || !activeSecret || activeSecret.questionId !== q.id) {
+      res.status(409).json({ error: 'Quiz state is out of sync. Please refresh.' });
+      return;
+    }
+
+    const faultMastery = state.topicMastery[fault.topic] ?? 2;
+    fault.quizHistory = fault.quizHistory ?? [];
+
+    if (q.kind === 'reasoning') {
+      const wantsSkip = Boolean(parsed.data.skip);
+      if (wantsSkip && !q.canSkip) {
+        res.status(403).json({ error: 'Skip is only available when all prior MCQ questions were answered correctly.' });
+        return;
+      }
+
+      const text = parsed.data.reasoningText?.trim() ?? '';
+      if (!wantsSkip && text.split(/\s+/).filter(Boolean).length < 4) {
+        const feedback: QuizFeedback = {
+          questionId: q.id,
+          correct: false,
+          explanation: 'Write one short sentence explaining in your own words what breaks and why.',
+          misconception: 'Answer too brief',
+        };
+        fault.lastQuizFeedback = feedback;
+        await dbStore.saveSession(record);
+        res.json({ session: state, feedback });
+        return;
+      }
+
+      // Mark all concepts proven and transition to Code Choice!
+      for (const c of fault.concepts) {
+        c.proven = true;
+        c.evidence = wantsSkip ? 'Skipped (all prior MCQs answered correctly)' : text.slice(0, 180);
+      }
+      for (const m of fault.misconceptions) m.resolved = true;
+
+      fault.quizHistory.push(
+        formatHistoryEntry(
+          q,
+          true,
+          wantsSkip ? 'Skipped after answering every MCQ accurately.' : activeSecret.explanation,
+          wantsSkip
+        )
+      );
+      fault.currentQuestion = null;
+      secret.activeQuizAnswer = undefined;
+      fault.status = 'code_choice';
+      state.stage = 'code_choice';
+
+      const feedback: QuizFeedback = {
+        questionId: q.id,
+        correct: true,
+        skipped: wantsSkip,
+        explanation: wantsSkip
+          ? 'All prior quiz checks passed — moving straight to the faulty-area fix choice.'
+          : activeSecret.explanation,
+        movedToCodeChoice: true,
+      };
+      fault.lastQuizFeedback = feedback;
+      state.traceHistory.push(
+        makeTrace({
+          faultId: fault.id,
+          faultTitle: fault.title,
+          observation: wantsSkip ? 'User skipped optional reasoning (100% MCQ accuracy).' : 'User submitted written reasoning.',
+          detectedMisconception: null,
+          action: 'advance_code_choice',
+          toolUsed: 'quiz_engine',
+          objective: 'Unlock faulty-area code choice verification.',
+          conceptsUnlocked: fault.concepts.map((c) => c.key),
+          patienceDelta: 4,
+          depthLevel: fault.escalationLevel,
+        })
+      );
+      state.patience = clamp(state.patience + 4, 0, 100);
+
+      await dbStore.saveSession(record);
+      res.json({ session: state, feedback });
+      return;
+    }
+
+    // MCQ answer check
+    const selectedId = parsed.data.selectedOptionId;
+    if (!selectedId) {
+      res.status(400).json({ error: 'Please select an option before submitting.' });
+      return;
+    }
+
+    const isCorrect = selectedId === activeSecret.correctOptionId;
+    if (isCorrect) {
+      fault.quizCorrectCount = (fault.quizCorrectCount ?? 0) + 1;
+      const conceptIdx = Math.min(
+        fault.concepts.length - 1,
+        Math.floor((fault.quizCorrectCount - 1) / 2)
+      );
+      if (fault.concepts[conceptIdx] && !fault.concepts[conceptIdx].proven) {
+        fault.concepts[conceptIdx].proven = true;
+        fault.concepts[conceptIdx].evidence = `Verified via ${q.stageLabel} check`;
+      }
+      if (fault.quizCorrectCount >= 3 && fault.escalationLevel === 'Foundational') {
+        fault.escalationLevel = 'Intermediate';
+      } else if (fault.quizCorrectCount >= 5 && fault.escalationLevel === 'Intermediate') {
+        fault.escalationLevel = 'Advanced';
+      }
+      state.patience = clamp(state.patience + 2, 0, 100);
+    } else {
+      fault.mcqAllCorrect = false;
+      fault.quizWrongCount = (fault.quizWrongCount ?? 0) + 1;
+      state.patience = clamp(state.patience - 4, 0, 100);
+      const label = `${q.stageLabel} gap`;
+      if (!fault.misconceptions.some((m) => m.label === label)) {
+        fault.misconceptions.push({
+          id: crypto.randomUUID().slice(0, 8),
+          label,
+          explanation: activeSecret.wrongExplanations?.[selectedId] ?? activeSecret.explanation,
+          resolved: false,
+        });
+      }
+    }
+
+    const explanation = isCorrect
+      ? activeSecret.explanation
+      : activeSecret.wrongExplanations?.[selectedId] ?? activeSecret.explanation;
+
+    fault.quizHistory.push(formatHistoryEntry(q, isCorrect, explanation));
+
+    // Generate next adaptive question (MCQ or Reasoning when ready!)
+    const nextBundle = await generateNextQuizQuestion(
+      state.originalCode,
+      state.language,
+      fault,
+      faultMastery,
+      isCorrect ? undefined : `Re-check this concept after a wrong answer: ${explanation}`
+    );
+    fault.currentQuestion = nextBundle.question;
+    fault.questionCount += 1;
+    secret.activeQuizAnswer = nextBundle.secret;
+
+    const feedback: QuizFeedback = {
+      questionId: q.id,
+      correct: isCorrect,
+      selectedOptionId: selectedId,
+      correctOptionId: isCorrect ? activeSecret.correctOptionId : undefined,
+      explanation,
+      misconception: isCorrect ? null : `${q.stageLabel} gap`,
+      movedToReasoning: nextBundle.question.kind === 'reasoning',
+    };
+    fault.lastQuizFeedback = feedback;
+
+    state.traceHistory.push(
+      makeTrace({
+        faultId: fault.id,
+        faultTitle: fault.title,
+        observation: isCorrect
+          ? `Answered ${q.stageLabel} MCQ correctly (${fault.quizCorrectCount} right).`
+          : `Missed ${q.stageLabel} MCQ (${fault.quizWrongCount} wrong) — adding reinforcing question.`,
+        detectedMisconception: isCorrect ? null : `${q.stageLabel} gap`,
+        action: isCorrect ? 'probe_deeper' : 'challenge_misconception',
+        toolUsed: 'quiz_engine',
+        objective:
+          nextBundle.question.kind === 'reasoning'
+            ? 'Advance to short written reasoning challenge.'
+            : `Ask follow-up ${nextBundle.question.stageLabel} MCQ.`,
+        conceptsUnlocked: isCorrect ? [] : [],
+        patienceDelta: isCorrect ? 2 : -4,
+        depthLevel: fault.escalationLevel,
+      })
+    );
+
+    await dbStore.saveSession(record);
+    res.json({ session: state, feedback });
+  })
+);
+
 // 5. Code choice verification for current fault
 app.post(
   '/api/sessions/:id/code-choice',
@@ -548,6 +771,19 @@ app.post(
       state.patience = clamp(state.patience - 5, 0, 100);
 
       const followUp = await evaluateWrongCodeChoice(fault, secret, selectedOptionId, reasoning);
+      // Generate a targeted reinforcing MCQ for the chosen wrong snippet
+      fault.mcqAllCorrect = false;
+      fault.quizWrongCount = (fault.quizWrongCount ?? 0) + 1;
+      const followBundle = await generateNextQuizQuestion(
+        state.originalCode,
+        state.language,
+        fault,
+        state.topicMastery[fault.topic] ?? 2,
+        followUp
+      );
+      fault.currentQuestion = followBundle.question;
+      secret.activeQuizAnswer = followBundle.secret;
+
       state.messages.push(
         makeMessage('reviewer', followUp, 'choice_wrong', 'questioning', { faultId: fault.id })
       );
@@ -641,14 +877,28 @@ app.post(
     nextFault.status = 'active';
     nextFault.escalationLevel = depthFromMastery(nextScore);
     nextFault.questionCount = 1;
+    nextFault.quizCorrectCount = 0;
+    nextFault.quizWrongCount = 0;
+    nextFault.mcqAllCorrect = true;
+    nextFault.quizHistory = [];
+    nextFault.lastQuizFeedback = null;
     state.stage = 'questioning';
     state.nextHintTier = nextHintForFault(record.faultHintsUsed[nextFault.id] ?? []);
     state.patience = clamp(state.patience + 3, 0, 100);
 
+    const nextQBundle = await generateNextQuizQuestion(
+      state.originalCode,
+      state.language,
+      nextFault,
+      nextScore
+    );
+    nextFault.currentQuestion = nextQBundle.question;
+    record.secrets[nextFault.id].activeQuizAnswer = nextQBundle.secret;
+
     state.messages.push(
       makeMessage(
         'reviewer',
-        `Verified! **${fault.title}** is mastered.\n\nMoving to fault ${nextIndex + 1} of ${state.faults.length}:\n${generateOpeningQuestion(nextFault, nextScore)}`,
+        `Verified! ${fault.title} is mastered. Moving to fault ${nextIndex + 1} of ${state.faults.length}.`,
         'fault_mastered',
         'questioning',
         { faultId: nextFault.id }

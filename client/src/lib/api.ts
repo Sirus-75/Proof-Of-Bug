@@ -5,6 +5,7 @@ import type {
   HealthResponse,
   HintResponse,
   MessageRequest,
+  QuizFeedback,
   SessionState,
 } from './types';
 
@@ -105,6 +106,30 @@ export async function sendMessage(
     },
   );
   return unwrapSession(data);
+}
+
+export interface QuizAnswerRequest {
+  selectedOptionId?: string;
+  reasoningText?: string;
+  skip?: boolean;
+}
+
+export interface QuizAnswerResponse {
+  session: SessionState;
+  feedback: QuizFeedback;
+}
+
+export async function submitQuizAnswer(
+  sessionId: string,
+  payload: QuizAnswerRequest,
+): Promise<QuizAnswerResponse> {
+  return requestJson<QuizAnswerResponse>(
+    `/sessions/${encodeURIComponent(sessionId)}/quiz-answer`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
 }
 
 export async function submitCodeChoice(

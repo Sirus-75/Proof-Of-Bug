@@ -8,7 +8,7 @@ import { Header } from './components/Header';
 import { IntakeView } from './components/IntakeView';
 import { MasteryCheckView } from './components/MasteryCheckView';
 import { CodePanel } from './components/CodePanel';
-import { ReviewChat } from './components/ReviewChat';
+import { QuizPanel } from './components/QuizPanel';
 import { ReviewTraceDrawer } from './components/ReviewTraceDrawer';
 import { ReceiptView } from './components/ReceiptView';
 import { CleanCodeView } from './components/CleanCodeView';
@@ -26,9 +26,10 @@ export const App: React.FC = () => {
     error,
     traceDrawerOpen,
     lastCodeChoiceFeedback,
+    lastQuizFeedback,
     analyzeCode,
     submitMastery,
-    sendMessage,
+    submitQuizAnswer,
     submitCodeChoice,
     requestHint,
     runTraceNow,
@@ -226,16 +227,16 @@ export const App: React.FC = () => {
               </div>
 
               <div className="flex min-h-[360px] min-w-0 flex-col overflow-hidden lg:col-span-6">
-                <ReviewChat
-                  messages={session.messages}
+                <QuizPanel
                   activeFault={activeFault}
                   stage={session.stage}
                   nextHintTier={session.nextHintTier}
                   sending={sending}
-                  runningTool={runningTool}
+                  lastQuizFeedback={lastQuizFeedback}
                   lastCodeChoiceFeedback={lastCodeChoiceFeedback}
-                  onSendMessage={async (text) => {
-                    await sendMessage(text);
+                  messages={session.messages}
+                  onSubmitQuizAnswer={async (payload) => {
+                    return await submitQuizAnswer(payload);
                   }}
                   onRequestHint={async () => {
                     await requestHint();
