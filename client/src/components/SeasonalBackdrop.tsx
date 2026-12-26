@@ -143,8 +143,55 @@ function seededRng(seed: number) {
 
 interface BranchSeg {
   d: string;
-  width: number;
-  highlight: boolean;
+  hiD?: string;
+  fill: string;
+}
+
+/**
+ * Builds a closed, smoothly tapered cubic-Bezier ribbon polygon between two points.
+ * Eliminates rounded stroke-cap "sausage joints" where branches meet the trunk.
+ */
+function buildTaperedBranchPath(
+  x1: number,
+  y1: number,
+  cp1x: number,
+  cp1y: number,
+  cp2x: number,
+  cp2y: number,
+  x2: number,
+  y2: number,
+  r1: number,
+  r2: number
+): string {
+  const a1 = Math.atan2(cp1y - y1, cp1x - x1);
+  const p1 = a1 + Math.PI / 2;
+  const a2 = Math.atan2(y2 - cp2y, x2 - cp2x);
+  const p2 = a2 + Math.PI / 2;
+  const am = Math.atan2(cp2y - cp1y, cp2x - cp1x);
+  const pm = am + Math.PI / 2;
+  const rm1 = r1 * 0.78 + r2 * 0.22;
+  const rm2 = r1 * 0.34 + r2 * 0.66;
+
+  const sxL = x1 + Math.cos(p1) * r1;
+  const syL = y1 + Math.sin(p1) * r1;
+  const sxR = x1 - Math.cos(p1) * r1;
+  const syR = y1 - Math.sin(p1) * r1;
+
+  const exL = x2 + Math.cos(p2) * r2;
+  const eyL = y2 + Math.sin(p2) * r2;
+  const exR = x2 - Math.cos(p2) * r2;
+  const eyR = y2 - Math.sin(p2) * r2;
+
+  return [
+    `M${sxL.toFixed(1)} ${syL.toFixed(1)}`,
+    `C${(cp1x + Math.cos(pm) * rm1).toFixed(1)} ${(cp1y + Math.sin(pm) * rm1).toFixed(1)}`,
+    `${(cp2x + Math.cos(pm) * rm2).toFixed(1)} ${(cp2y + Math.sin(pm) * rm2).toFixed(1)}`,
+    `${exL.toFixed(1)} ${eyL.toFixed(1)}`,
+    `L${exR.toFixed(1)} ${eyR.toFixed(1)}`,
+    `C${(cp2x - Math.cos(pm) * rm2).toFixed(1)} ${(cp2y - Math.sin(pm) * rm2).toFixed(1)}`,
+    `${(cp1x - Math.cos(pm) * rm1).toFixed(1)} ${(cp1y - Math.sin(pm) * rm1).toFixed(1)}`,
+    `${sxR.toFixed(1)} ${syR.toFixed(1)}Z`,
+  ].join(' ');
 }
 
 interface LeafInstance {
@@ -170,41 +217,84 @@ function buildTreeScene(season: Season) {
   const tips: Array<[number, number]> = [];
   const branches: BranchSeg[] = [];
 
-  function growBranch(x: number, y: number, angle: number, len: number, width: number, depth: number) {
-    const bend = (r() - 0.5) * 0.34;
-    const ex = x + Math.cos(angle + bend) * len;
-    const ey = y + Math.sin(angle + bend) * len;
-    const cx = x + Math.cos(angle) * len * 0.58;
-    const cy = y + Math.sin(angle) * len * 0.58;
-    branches.push({
-      d: `M${x.toFixed(1)} ${y.toFixed(1)} Q${cx.toFixed(1)} ${cy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`,
-      width,
-      highlight: width > 3.2,
-    });
+  function growBranch(
+    x: number,
+    y: number,
+    angle: number,
+    len: number,
+    baseR: number,
+    depth: number,
+    curveDir: number
+  ) {
+    // Organic S-curve sweeping upward & outward (phototropism)
+    const sweep1 = (r() - 0.5) * 0.22 + curveDir * 0.14;
+    const sweep2 = (r() - 0.5) * 0.28 - curveDir * 0.08;
+    const upwardPull = angle < -Math.PI / 2 ? 0.08 : -0.08;
+    const endAngle = angle + sweep2 + upwardPull * (depth < 2 ? 1.4 : 0.6);
+
+    const cp1x = x + Math.cos(angle + sweep1) * (len * 0.38);
+    const cp1y = y + Math.sin(angle + sweep1) * (len * 0.38);
+    const cp2x = x + Math.cos(angle + sweep2 * 0.4) * (len * 0.72);
+    const cp2y = y + Math.sin(angle + sweep2 * 0.4) * (len * 0.72);
+    const ex = x + Math.cos(endAngle) * len;
+    const ey = y + Math.sin(endAngle) * len;
+
+    const tipR = Math.max(0.8, baseR * (depth === 0 ? 0.42 : 0.68));
+    const tone = ['#463122', '#4f3828', '#59402e', '#634733'][Math.min(3, 3 - depth)];
+
+    const d = buildTaperedBranchPath(x, y, cp1x, cp1y, cp2x, cp2y, ex, ey, baseR, tipR);
+    // Warm bark light ridge only along thicker boughs, offset slightly toward the sun
+    const hiD =
+      baseR > 3.0
+        ? buildTaperedBranchPath(
+            x - 0.8,
+            y - 0.8,
+            cp1x - 0.8,
+            cp1y - 0.8,
+            cp2x - 0.5,
+            cp2y - 0.5,
+            ex - 0.3,
+            ey - 0.3,
+            baseR * 0.36,
+            tipR * 0.28
+          )
+        : undefined;
+
+    branches.push({ d, hiD, fill: tone });
+
     if (depth > 0) {
-      growBranch(ex, ey, angle - 0.46 - r() * 0.22, len * (0.68 + r() * 0.11), width * 0.62, depth - 1);
-      growBranch(ex, ey, angle + 0.42 + r() * 0.24, len * (0.66 + r() * 0.12), width * 0.62, depth - 1);
-      if (depth > 1) {
-        growBranch(
-          x + (ex - x) * 0.58,
-          y + (ey - y) * 0.58,
-          angle + (r() > 0.5 ? 1 : -1) * 0.85,
-          len * 0.58,
-          width * 0.45,
-          depth - 1
-        );
+      // Leonardo's area-preserving rule: r_child ≈ r_tip / sqrt(children)
+      const splitCount = depth === 3 ? 2 : r() < 0.72 ? 2 : 3;
+      const childR = Math.max(0.95, tipR / Math.sqrt(splitCount * 0.82));
+      const spread = 0.34 + r() * 0.22;
+
+      if (splitCount === 2) {
+        growBranch(ex, ey, endAngle - spread, len * (0.72 + r() * 0.1), childR, depth - 1, -1);
+        growBranch(ex, ey, endAngle + spread * (0.9 + r() * 0.2), len * (0.7 + r() * 0.1), childR, depth - 1, 1);
+      } else {
+        growBranch(ex, ey, endAngle - spread * 1.15, len * (0.68 + r() * 0.1), childR * 0.9, depth - 1, -1);
+        growBranch(ex, ey, endAngle + (r() - 0.5) * 0.18, len * (0.74 + r() * 0.08), childR * 0.96, depth - 1, curveDir);
+        growBranch(ex, ey, endAngle + spread * 1.1, len * (0.68 + r() * 0.1), childR * 0.9, depth - 1, 1);
+      }
+
+      // Secondary lateral twig emerging naturally from mid-limb without thick stubs
+      if (depth >= 2) {
+        const mx = (x + ex) * 0.5 + (cp2x - cp1x) * 0.18;
+        const my = (y + ey) * 0.5 + (cp2y - cp1y) * 0.18;
+        const side = r() > 0.5 ? 1 : -1;
+        growBranch(mx, my, endAngle + side * (0.58 + r() * 0.18), len * 0.54, baseR * 0.36, depth - 2, side);
       }
     } else {
       tips.push([ex, ey]);
     }
   }
 
-  // Primary structural boughs radiating from hand-shaped trunk
-  growBranch(935, 345, -2.42, 92, 22, 3);
-  growBranch(938, 322, -0.74, 100, 21, 3);
-  growBranch(934, 304, -1.65, 104, 20, 3);
-  growBranch(914, 356, -2.92, 80, 15, 2);
-  growBranch(956, 364, -0.36, 76, 14, 2);
+  // Primary structural boughs rooted deep inside the trunk crown so joints blend seamlessly
+  growBranch(924, 368, -2.32, 98, 12.2, 3, -1);
+  growBranch(932, 344, -1.68, 108, 11.4, 3, -1);
+  growBranch(946, 356, -0.82, 102, 11.6, 3, 1);
+  growBranch(912, 378, -2.74, 82, 7.6, 2, -1);
+  growBranch(958, 376, -0.44, 78, 7.2, 2, 1);
 
   // Overlapping individual leaves clustered organically around every branch tip
   const canopyLeaves: LeafInstance[] = [];
@@ -548,22 +638,17 @@ export const SeasonalBackdrop: React.FC<SeasonalBackdropProps> = ({
           <path d="M910 482 Q918 446 908 412" strokeWidth="1.6" />
         </g>
 
-        {/* Procedural Recursive Branches */}
-        {scene.branches.map((b, i) => (
-          <g key={i}>
-            <path d={b.d} fill="none" stroke="#493426" strokeWidth={b.width} strokeLinecap="round" />
-            {b.highlight && (
-              <path
-                d={b.d}
-                fill="none"
-                stroke="#8f603f"
-                strokeWidth={b.width * 0.34}
-                opacity="0.72"
-                strokeLinecap="round"
-              />
-            )}
-          </g>
-        ))}
+        {/* Tapered Organic Branches — seamless bark fill pass, then soft sunlight highlight pass */}
+        <g>
+          {scene.branches.map((b, i) => (
+            <path key={`bark-${i}`} d={b.d} fill={b.fill} />
+          ))}
+        </g>
+        <g opacity="0.58">
+          {scene.branches.map((b, i) =>
+            b.hiD ? <path key={`hi-${i}`} d={b.hiD} fill="#a06d48" /> : null
+          )}
+        </g>
 
         {/* Overlapping Individual Seasonal Leaf Clusters */}
         {scene.canopyLeaves.map((l, i) => (
