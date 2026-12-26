@@ -21,6 +21,14 @@ const MCQ_STAGE_ORDER: QuizStageLabel[] = [
   'Verification',
 ];
 
+let cachedClient: GoogleGenAI | null = null;
+function getClient(): GoogleGenAI {
+  if (!cachedClient) {
+    cachedClient = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+  }
+  return cachedClient;
+}
+
 function isAiReady(): boolean {
   return Boolean(process.env.GEMINI_API_KEY?.trim());
 }
@@ -351,7 +359,7 @@ export async function generateNextQuizQuestion(
 
     if (isAiReady()) {
       try {
-        const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+        const client = getClient();
         const res = await withTimeout(
           client.models.generateContent({
             model: GEMINI_MODEL,
@@ -360,18 +368,22 @@ export async function generateNextQuizQuestion(
                 role: 'user',
                 parts: [
                   {
-                    text: `Create ONE short, sharp written reasoning question for this ${language} fault. Do NOT reveal the fix code.
-Fault: ${fault.title} (${fault.summary})
-Lines ${fault.lineStart}-${fault.lineEnd}:
+                    text: `Create ONE short written reasoning question for this ${language} fault.
+Match difficulty to user rating ${masteryLevel}/5 (${fault.escalationLevel}). Do NOT reveal the fix code.
+Fault: ${fault.title} (${fault.summary}) | Lines ${fault.lineStart}-${fault.lineEnd}
 ${fault.snippet}
-Respond ONLY in JSON: { "prompt": string, "explanation": string, "reasoningKeywords": string[] }`,
+JSON only: { "prompt": string, "explanation": string, "reasoningKeywords": string[] }`,
                   },
                 ],
               },
             ],
-            config: { temperature: 0.3, responseMimeType: 'application/json' },
+            config: {
+              temperature: 0.25,
+              maxOutputTokens: 260,
+              responseMimeType: 'application/json',
+            },
           }),
-          10_000
+          6_000
         );
         const parsed = GeneratedReasoningSchema.parse(JSON.parse(extractJson(res.text ?? '')));
         const id = `q_${crypto.randomUUID().slice(0, 8)}`;
@@ -408,11 +420,18 @@ Respond ONLY in JSON: { "prompt": string, "explanation": string, "reasoningKeywo
 
   if (isAiReady()) {
     try {
-      const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+      const client = getClient();
       const pastPrompts = history
-        .slice(-6)
+        .slice(-4)
         .map((h) => `- [${h.stageLabel}] ${h.prompt} (${h.correct ? 'right' : 'wrong'})`)
         .join('\n');
+
+      const depthDirective =
+        masteryLevel >= 4
+          ? 'User rated 4-5/5 (Advanced): skip trivial recall, test subtle edge cases, invariants, and runtime mechanics.'
+          : masteryLevel >= 3
+            ? 'User rated 3/5 (Intermediate): connect code behavior directly to runtime state and failure triggers.'
+            : 'User rated 1-2/5 (Foundational): start gentle and concrete using exact values from the snippet before stepping deeper.';
 
       const res = await withTimeout(
         client.models.generateContent({
@@ -422,40 +441,29 @@ Respond ONLY in JSON: { "prompt": string, "explanation": string, "reasoningKeywo
               role: 'user',
               parts: [
                 {
-                  text: `You are ProofOfBug generating ONE adaptive multiple-choice question (4 options: a, b, c, d) to help a developer genuinely understand this ${language} fault through indirect questioning.
-Do NOT show the fixed code yet. Make the question specific to the exact variable names, array sizes, lines, and logic in the code below.
-Current cognitive stage: ${stageLabel} (Recall -> Understanding -> Application -> Prediction -> Diagnosis -> Verification).
-Fault: ${fault.title} (Topic: ${fault.topic}, Lines ${fault.lineStart}-${fault.lineEnd})
-Summary: ${fault.summary}
-${extraHintContext ? `Reinforce this gap directly: ${extraHintContext}` : ''}
-Previously asked:
-${pastPrompts || '(none yet)'}
-
-Full code:
+                  text: `Generate ONE 4-option MCQ (a,b,c,d) for this ${language} fault. Never show the fix.
+Stage: ${stageLabel} | Level: ${fault.escalationLevel} (${masteryLevel}/5)
+${depthDirective}
+Fault: ${fault.title} (Lines ${fault.lineStart}-${fault.lineEnd}) — ${fault.summary}
+${extraHintContext ? `Address this gap: ${extraHintContext}` : ''}
+Recent:
+${pastPrompts || '(first question)'}
+Snippet:
 \`\`\`${language}
-${code}
+${code.slice(0, 1800)}
 \`\`\`
-
-Respond ONLY with valid JSON:
-{
-  "prompt": string,
-  "options": [
-    { "id": "a", "label": string },
-    { "id": "b", "label": string },
-    { "id": "c", "label": string },
-    { "id": "d", "label": string }
-  ],
-  "correctOptionId": "a" | "b" | "c" | "d",
-  "explanation": string,
-  "wrongExplanations": { "a"?: string, "b"?: string, "c"?: string, "d"?: string }
-}`,
+JSON only: {"prompt":string,"options":[{"id":"a","label":string},{"id":"b","label":string},{"id":"c","label":string},{"id":"d","label":string}],"correctOptionId":"a"|"b"|"c"|"d","explanation":string}`,
                 },
               ],
             },
           ],
-          config: { temperature: 0.35, responseMimeType: 'application/json' },
+          config: {
+            temperature: 0.3,
+            maxOutputTokens: 320,
+            responseMimeType: 'application/json',
+          },
         }),
-        11_000
+        6_000
       );
       const parsed = GeneratedMcqSchema.parse(JSON.parse(extractJson(res.text ?? '')));
       const id = `q_${crypto.randomUUID().slice(0, 8)}`;
