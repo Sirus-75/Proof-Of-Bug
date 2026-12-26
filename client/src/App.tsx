@@ -11,6 +11,7 @@ import { CodePanel } from './components/CodePanel';
 import { ReviewChat } from './components/ReviewChat';
 import { ReviewTraceDrawer } from './components/ReviewTraceDrawer';
 import { ReceiptView } from './components/ReceiptView';
+import { CleanCodeView } from './components/CleanCodeView';
 import { SeasonalBackdrop } from './components/SeasonalBackdrop';
 import { FrogMascot, type FrogMascotState } from '@/components/ui/ai-agent-mascot';
 
@@ -42,7 +43,7 @@ export const App: React.FC = () => {
   // Drive the live 3D FrogMascot directly from real AI agent activity
   const mascotState: FrogMascotState = useMemo(() => {
     if (error || lastCodeChoiceFeedback?.correct === false) return 'limit';
-    if (session?.stage === 'approved') return 'done';
+    if (session?.stage === 'approved' || session?.stage === 'clean') return 'done';
     if (runningTool) return 'working';
     if (analyzing || sending) return 'thinking';
     return 'idle';
@@ -198,6 +199,13 @@ export const App: React.FC = () => {
                 await submitMastery(topicMastery);
               }}
             />
+          ) : session.stage === 'clean' ? (
+            <CleanCodeView
+              title={session.filename || session.title}
+              language={session.language}
+              summary={session.cleanSummary}
+              onStartNewReview={() => void handleEndAndClear()}
+            />
           ) : session.stage === 'approved' && session.receipt ? (
             <ReceiptView
               receipt={session.receipt}
@@ -243,7 +251,7 @@ export const App: React.FC = () => {
       </div>
 
       {/* Live 3D FrogMascot companion floating during active review sessions */}
-      {session && (
+      {session && session.stage !== 'clean' && (
         <div className="pointer-events-none fixed bottom-3 left-3 z-30 hidden sm:block">
           <FrogMascot
             state={mascotState}

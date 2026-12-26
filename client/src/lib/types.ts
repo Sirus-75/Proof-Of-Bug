@@ -2,7 +2,7 @@ export type Language = string;
 
 export type DepthLevel = 'Foundational' | 'Intermediate' | 'Advanced';
 
-export type SessionStage = 'mastery_check' | 'questioning' | 'code_choice' | 'approved';
+export type SessionStage = 'mastery_check' | 'questioning' | 'code_choice' | 'approved' | 'clean';
 
 export type FaultStatus = 'pending' | 'active' | 'code_choice' | 'mastered';
 
@@ -182,6 +182,7 @@ export interface SessionState {
   messages: ChatMessage[];
   traceHistory: TraceEntry[];
   receipt: KnowledgeReceipt | null;
+  cleanSummary?: string;
   storageDriver: StorageDriver;
   dataClearedOnServer: boolean;
   createdAt: string;

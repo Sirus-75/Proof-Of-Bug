@@ -260,13 +260,14 @@ app.post(
       faultHintsUsed[bundle.fault.id] = [];
     }
 
+    const isClean = faults.length === 0;
     const state: SessionState = {
       id: sessionId,
       title: title?.trim() || analysis.title,
       filename: filename?.trim(),
       language,
       originalCode: code,
-      stage: 'mastery_check',
+      stage: isClean ? 'clean' : 'mastery_check',
       faults,
       currentFaultIndex: 0,
       topicMastery: {},
@@ -274,33 +275,40 @@ app.post(
       patience: 100,
       masteryScore: 100,
       hintsUsed: [],
-      nextHintTier: 'concept',
+      nextHintTier: isClean ? null : 'concept',
       activeToolRequest: null,
       messages: [],
       traceHistory: [
         makeTrace({
           faultId: null,
           faultTitle: null,
-          observation: `Scanned ${code.split('\n').length} lines (${language}); detected ${faults.length} fault(s).`,
+          observation: isClean
+            ? `Scanned ${code.split('\n').length} lines (${language}); no genuine faults detected.`
+            : `Scanned ${code.split('\n').length} lines (${language}); detected ${faults.length} fault(s).`,
           detectedMisconception: null,
-          action: 'ask_question',
+          action: isClean ? 'approve_merge' : 'ask_question',
           toolUsed: 'static_analyzer',
-          objective: 'Collect self-rated mastery only for detected fault topics.',
+          objective: isClean
+            ? 'Report clean code result with zero server retention.'
+            : 'Collect self-rated mastery only for detected fault topics.',
           conceptsUnlocked: [],
           patienceDelta: 0,
           depthLevel: 'Foundational',
         }),
       ],
       receipt: null,
+      cleanSummary: analysis.cleanSummary,
       storageDriver: dbStore.driver,
-      dataClearedOnServer: false,
+      dataClearedOnServer: isClean,
       createdAt: now,
       updatedAt: now,
     };
 
-    const record: StoredSessionRecord = { state, secrets, faultHintsUsed };
-    await dbStore.saveSession(record);
-    res.status(201).json({ session: state });
+    if (!isClean) {
+      const record: StoredSessionRecord = { state, secrets, faultHintsUsed };
+      await dbStore.saveSession(record);
+    }
+    res.status(isClean ? 200 : 201).json({ session: state });
   })
 );
 

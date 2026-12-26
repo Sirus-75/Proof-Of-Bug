@@ -41,6 +41,7 @@ export const Header: React.FC<HeaderProps> = ({
   const inSession = Boolean(title);
   const displayName = filename || title;
   const isApproved = stage === 'approved';
+  const isClean = stage === 'clean';
 
   return (
     <header
@@ -86,6 +87,19 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Right: Fault Progress, Depth Pill, Review Trace, End & Clear */}
       <div className="flex shrink-0 items-center gap-2">
+        {inSession && isClean && (
+          <div
+            className="inline-flex items-center gap-1.5 border border-[#804e30] bg-[#362b24] px-3 py-1 text-xs font-semibold text-[#f3e7d0]"
+            style={{
+              borderRadius: '5px 7px 5px 6px',
+              filter: 'drop-shadow(2px 4px 5px #2b1a0c44)',
+            }}
+          >
+            <CheckCircle2 className="h-3.5 w-3.5 text-[#cb922a]" />
+            <span>Clean Code</span>
+          </div>
+        )}
+
         {inSession && totalFaults && totalFaults > 0 && (
           isApproved ? (
             <div

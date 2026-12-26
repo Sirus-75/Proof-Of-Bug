@@ -202,7 +202,8 @@ const AnalyzedFaultSchema = z.object({
 const AnalyzeResponseSchema = z.object({
   title: z.string().min(1).optional(),
   language: z.string().min(1).max(60).optional(),
-  faults: z.array(AnalyzedFaultSchema).min(1).max(6),
+  cleanSummary: z.string().optional(),
+  faults: z.array(AnalyzedFaultSchema).min(0).max(6),
 });
 
 const EXT_LANG_MAP: Record<string, string> = {
@@ -946,69 +947,9 @@ function heuristicAnalyzeCode(code: string, language: Language, filename?: strin
     }
   }
 
-  // Fallback general review fault if code didn't match any specific rule
+  // If no heuristic faults matched, treat the code as clean (no invented fake faults!)
   if (found.length === 0) {
-    const endLine = Math.min(lines.length, 6);
-    found.push(
-      makeFaultBundle({
-        code,
-        title: `Review state & edge-case safety${filename ? ` in ${filename}` : ''}`,
-        topic: 'Edge-case & state safety',
-        lineStart: 1,
-        lineEnd: endLine,
-        severity: 'medium',
-        summary: 'Verify input assumptions, boundary cases, and side effects before approving this code.',
-        concepts: [
-          {
-            key: 'condition',
-            label: 'Failing input or state',
-            description: 'Identifies an edge case (empty input, unexpected type, or shared state) that can break this logic.',
-            keywords: ['empty', 'null', 'none', 'undefined', 'edge', 'input', 'mutate', 'share', 'error', 'fail', 'when', 'state', 'boundary'],
-          },
-          {
-            key: 'fix',
-            label: 'Safe defensive fix',
-            description: 'Describes a clear guard, copy, or explicit check to eliminate the risk cleanly.',
-            keywords: ['guard', 'check', 'copy', 'clone', 'validate', 'return', 'default', 'immutable', 'safe', 'explicit', 'handle'],
-          },
-        ],
-        prompt: 'Which approach best hardens this logic against unexpected inputs and side effects?',
-        options: [
-          {
-            id: 'a',
-            label: 'Validate inputs explicitly and avoid mutating caller state',
-            code: language === 'python'
-              ? `# Guard invalid/empty input and return a fresh result`
-              : `// Guard invalid/empty input and return a fresh result`,
-          },
-          {
-            id: 'b',
-            label: 'Suppress all runtime exceptions silently',
-            code: language === 'python'
-              ? `try:\n    run()\nexcept Exception:\n    pass`
-              : `try { run(); } catch {}`,
-          },
-          {
-            id: 'c',
-            label: 'Skip boundary checks and rely on happy-path tests',
-            code: language === 'python'
-              ? `# Assume callers always pass valid non-empty inputs`
-              : `// Assume callers always pass valid non-empty inputs`,
-          },
-        ],
-        correctOptionId: 'a',
-        rationale: 'Explicit boundary validation paired with avoiding hidden mutations keeps behavior predictable across edge cases.',
-        hints: {
-          concept: 'Start by testing the smallest, empty, or repeated-call input against this function in your head.',
-          line: `Inspect lines 1–${endLine} for assumptions about inputs or shared state.`,
-          clue: 'Ask what happens if the input is empty, called twice, or mutated after returning.',
-        },
-        wrongOptionHints: {
-          b: 'Swallowing exceptions hides the real failure instead of fixing the invalid state.',
-          c: 'Production callers rarely stick strictly to happy-path inputs.',
-        },
-      })
-    );
+    return [];
   }
 
   return found.sort((a, b) => severityRank(a.fault.severity) - severityRank(b.fault.severity) || a.fault.lineStart - b.fault.lineStart);
@@ -1018,23 +959,32 @@ export async function analyzeCodeForFaults(
   code: string,
   languageHint?: Language,
   filename?: string
-): Promise<{ title: string; language: Language; bundles: DetectedFaultBundle[] }> {
+): Promise<{ title: string; language: Language; cleanSummary?: string; bundles: DetectedFaultBundle[] }> {
   const detectedLang = languageHint?.trim().toLowerCase() || detectLanguage(code, filename);
   const defaultTitle = filename?.trim() || `${detectedLang.toUpperCase()} Code Review`;
 
   if (!isAiReady()) {
+    const bundles = heuristicAnalyzeCode(code, detectedLang, filename);
     return {
       title: defaultTitle,
       language: detectedLang,
-      bundles: heuristicAnalyzeCode(code, detectedLang, filename),
+      cleanSummary:
+        bundles.length === 0
+          ? `No common runtime, mutation, scoping, or edge-case defects were found in this ${detectedLang.toUpperCase()} submission. The code looks clean.`
+          : undefined,
+      bundles,
     };
   }
 
   const systemPrompt = `You are ProofOfBug, a senior engineer performing a thorough static & runtime code review.
 Stay strictly in character as a real production code-review verification platform.
 First AUTO-DETECT the programming language of the submitted code (e.g. "python", "javascript", "typescript", "java", "c", "cpp", "csharp", "go", "rust", "ruby", "php", "swift", "kotlin", "sql", "bash", etc.).
-Then analyze the code and detect ALL genuine bugs/faults (1 to 5 distinct faults, ordered by severity then line number).
-For EACH fault:
+Then analyze the code and detect ALL genuine bugs/faults (0 to 5 distinct faults, ordered by severity then line number).
+IMPORTANT:
+- If the submitted code is genuinely CORRECT and has NO real bugs, logic errors, or unsafe edge cases, return "faults": [] and provide a brief, helpful "cleanSummary" describing what you verified.
+- Do NOT invent fake or nitpicky faults just to fill the array.
+
+For EACH genuine fault (when present):
 - Give exact 1-based lineStart and lineEnd pointing at the real faulty lines.
 - Provide 2 or 3 crisp conceptual proof points (concepts) the developer must demonstrate before unlocking the code choice.
 - Provide a codeChallenge focused ONLY on fixing the faulty region: 3 to 4 realistic options (1 correct fix + plausible flawed alternatives) with exact correctOptionId and rationale.
@@ -1044,6 +994,7 @@ Respond ONLY with valid JSON:
 {
   "title": "short PR/review title",
   "language": "detected lowercase language identifier",
+  "cleanSummary": "optional brief summary when faults is empty",
   "faults": [
     {
       "title": string,
@@ -1071,6 +1022,17 @@ Respond ONLY with valid JSON:
     );
     const parsed = AnalyzeResponseSchema.parse(json);
     const finalLang = parsed.language?.trim().toLowerCase() || detectedLang;
+
+    if (parsed.faults.length === 0) {
+      return {
+        title: parsed.title ?? defaultTitle,
+        language: finalLang,
+        cleanSummary:
+          parsed.cleanSummary?.trim() ||
+          `No genuine faults were detected in this ${finalLang.toUpperCase()} submission. Logic and edge-case handling look solid.`,
+        bundles: [],
+      };
+    }
 
     const bundles = parsed.faults.map((f) => {
       const keywordsFrom = (text: string) =>
