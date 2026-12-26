@@ -111,3 +111,9 @@
     inset 3px 3px 7px rgba(8, 5, 3, 0.7),
     inset -2px -2px 6px rgba(92, 72, 58, 0.22);
 }
+
+/* Let subtle board translucency show cleanly through CodeMirror inside review panels */
+.glass-board .cm-editor,
+.glass-board .cm-gutters {
+  background-color: transparent !important;
+}

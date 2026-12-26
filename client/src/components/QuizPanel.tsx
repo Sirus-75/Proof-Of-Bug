@@ -102,7 +102,7 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
   if (stage === 'code_choice') {
     return (
       <div
-        className="flex h-full flex-col overflow-y-auto border-2 border-[#804e30] bg-[#271c14] p-5 text-[#f3e7d0]"
+        className="flex h-full flex-col overflow-y-auto border-2 border-[#804e30]/85 bg-[#271c14]/78 p-5 text-[#f3e7d0] backdrop-blur-md"
         style={{
           borderRadius: '14px 6px 12px 8px',
           filter: 'drop-shadow(3px 8px 8px #2b1a0c66)',
@@ -161,7 +161,7 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
 
   return (
     <div
-      className="flex h-full flex-col overflow-hidden border-2 border-[#804e30] bg-[#271c14] text-[#f3e7d0]"
+      className="flex h-full flex-col overflow-hidden border-2 border-[#804e30]/85 bg-[#271c14]/78 text-[#f3e7d0] backdrop-blur-md"
       style={{
         borderRadius: '14px 6px 12px 8px',
         filter: 'drop-shadow(3px 8px 8px #2b1a0c66)',

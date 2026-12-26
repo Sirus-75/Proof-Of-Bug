@@ -78,9 +78,9 @@ export const CodePanel: React.FC<CodePanelProps> = ({
   }, [langExtension, activeFault?.lineStart, activeFault?.lineEnd]);
 
   return (
-    <section className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-slate-800 bg-[#0B101B]">
+    <section className="glass-board flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-slate-700/70 bg-[#0B101B]/78 backdrop-blur-md">
       {/* Fault Chips Strip */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-[#0F172A] px-3.5 py-2.5">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800/70 bg-[#0F172A]/72 px-3.5 py-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
           {faults.map((fault, idx) => {
             const isCurrent = idx === currentFaultIndex && fault.status !== 'mastered';
