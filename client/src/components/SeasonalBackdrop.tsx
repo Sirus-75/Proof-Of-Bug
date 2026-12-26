@@ -144,7 +144,9 @@ function seededRng(seed: number) {
 interface BranchSeg {
   d: string;
   hiD?: string;
-  fill: string;
+  jointX: number;
+  jointY: number;
+  jointR: number;
 }
 
 /**
@@ -226,75 +228,79 @@ function buildTreeScene(season: Season) {
     depth: number,
     curveDir: number
   ) {
-    // Organic S-curve sweeping upward & outward (phototropism)
-    const sweep1 = (r() - 0.5) * 0.22 + curveDir * 0.14;
-    const sweep2 = (r() - 0.5) * 0.28 - curveDir * 0.08;
-    const upwardPull = angle < -Math.PI / 2 ? 0.08 : -0.08;
-    const endAngle = angle + sweep2 + upwardPull * (depth < 2 ? 1.4 : 0.6);
+    // Organic S-curve sweeping upward & outward (natural phototropism)
+    const sweep1 = (r() - 0.5) * 0.18 + curveDir * 0.12;
+    const sweep2 = (r() - 0.5) * 0.22 - curveDir * 0.06;
+    const upwardPull = angle < -Math.PI / 2 ? 0.07 : -0.07;
+    const endAngle = angle + sweep2 + upwardPull * (depth < 2 ? 1.2 : 0.5);
 
-    const cp1x = x + Math.cos(angle + sweep1) * (len * 0.38);
-    const cp1y = y + Math.sin(angle + sweep1) * (len * 0.38);
+    const cp1x = x + Math.cos(angle + sweep1) * (len * 0.36);
+    const cp1y = y + Math.sin(angle + sweep1) * (len * 0.36);
     const cp2x = x + Math.cos(angle + sweep2 * 0.4) * (len * 0.72);
     const cp2y = y + Math.sin(angle + sweep2 * 0.4) * (len * 0.72);
     const ex = x + Math.cos(endAngle) * len;
     const ey = y + Math.sin(endAngle) * len;
 
-    const tipR = Math.max(0.8, baseR * (depth === 0 ? 0.42 : 0.68));
-    const tone = ['#463122', '#4f3828', '#59402e', '#634733'][Math.min(3, 3 - depth)];
+    const tipR = Math.max(1.0, baseR * (depth === 0 ? 0.42 : 0.72));
 
     const d = buildTaperedBranchPath(x, y, cp1x, cp1y, cp2x, cp2y, ex, ey, baseR, tipR);
-    // Warm bark light ridge only along thicker boughs, offset slightly toward the sun
+    // Subtle continuous center bark highlight line following the exact same curve
     const hiD =
-      baseR > 3.0
-        ? buildTaperedBranchPath(
-            x - 0.8,
-            y - 0.8,
-            cp1x - 0.8,
-            cp1y - 0.8,
-            cp2x - 0.5,
-            cp2y - 0.5,
-            ex - 0.3,
-            ey - 0.3,
-            baseR * 0.36,
-            tipR * 0.28
-          )
+      baseR > 3.2
+        ? `M${x.toFixed(1)} ${y.toFixed(1)} C${cp1x.toFixed(1)} ${cp1y.toFixed(1)} ${cp2x.toFixed(1)} ${cp2y.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`
         : undefined;
 
-    branches.push({ d, hiD, fill: tone });
+    branches.push({ d, hiD, jointX: ex, jointY: ey, jointR: tipR * 1.02 });
 
     if (depth > 0) {
-      // Leonardo's area-preserving rule: r_child ≈ r_tip / sqrt(children)
-      const splitCount = depth === 3 ? 2 : r() < 0.72 ? 2 : 3;
-      const childR = Math.max(0.95, tipR / Math.sqrt(splitCount * 0.82));
-      const spread = 0.34 + r() * 0.22;
+      // Continuous fork: children inherit parent tip radius (smoothly tucked inside joint) so there is zero break
+      const splitCount = depth === 3 ? 2 : r() < 0.74 ? 2 : 3;
+      const childR = Math.max(1.1, tipR * (splitCount === 2 ? 0.88 : 0.78));
+      const tuck = Math.max(1.5, tipR * 0.55);
+      const spread = 0.32 + r() * 0.2;
+
+      const spawnChild = (childAngle: number, childLen: number, r0: number, dir: number) => {
+        const sx = ex - Math.cos(childAngle) * tuck;
+        const sy = ey - Math.sin(childAngle) * tuck;
+        growBranch(sx, sy, childAngle, childLen, r0, depth - 1, dir);
+      };
 
       if (splitCount === 2) {
-        growBranch(ex, ey, endAngle - spread, len * (0.72 + r() * 0.1), childR, depth - 1, -1);
-        growBranch(ex, ey, endAngle + spread * (0.9 + r() * 0.2), len * (0.7 + r() * 0.1), childR, depth - 1, 1);
+        spawnChild(endAngle - spread, len * (0.74 + r() * 0.1), childR, -1);
+        spawnChild(endAngle + spread * (0.92 + r() * 0.18), len * (0.72 + r() * 0.1), childR, 1);
       } else {
-        growBranch(ex, ey, endAngle - spread * 1.15, len * (0.68 + r() * 0.1), childR * 0.9, depth - 1, -1);
-        growBranch(ex, ey, endAngle + (r() - 0.5) * 0.18, len * (0.74 + r() * 0.08), childR * 0.96, depth - 1, curveDir);
-        growBranch(ex, ey, endAngle + spread * 1.1, len * (0.68 + r() * 0.1), childR * 0.9, depth - 1, 1);
+        spawnChild(endAngle - spread * 1.12, len * (0.7 + r() * 0.1), childR * 0.92, -1);
+        spawnChild(endAngle + (r() - 0.5) * 0.16, len * (0.76 + r() * 0.08), childR, curveDir);
+        spawnChild(endAngle + spread * 1.08, len * (0.7 + r() * 0.1), childR * 0.92, 1);
       }
 
-      // Secondary lateral twig emerging naturally from mid-limb without thick stubs
+      // Delicate lateral twig tucked into mid-limb
       if (depth >= 2) {
-        const mx = (x + ex) * 0.5 + (cp2x - cp1x) * 0.18;
-        const my = (y + ey) * 0.5 + (cp2y - cp1y) * 0.18;
+        const mx = (x + ex) * 0.52 + (cp2x - cp1x) * 0.12;
+        const my = (y + ey) * 0.52 + (cp2y - cp1y) * 0.12;
         const side = r() > 0.5 ? 1 : -1;
-        growBranch(mx, my, endAngle + side * (0.58 + r() * 0.18), len * 0.54, baseR * 0.36, depth - 2, side);
+        const twigAngle = endAngle + side * (0.52 + r() * 0.18);
+        growBranch(
+          mx - Math.cos(twigAngle) * 3,
+          my - Math.sin(twigAngle) * 3,
+          twigAngle,
+          len * 0.56,
+          baseR * 0.42,
+          depth - 2,
+          side
+        );
       }
     } else {
       tips.push([ex, ey]);
     }
   }
 
-  // Primary structural boughs rooted deep inside the trunk crown so joints blend seamlessly
-  growBranch(924, 368, -2.32, 98, 12.2, 3, -1);
-  growBranch(932, 344, -1.68, 108, 11.4, 3, -1);
-  growBranch(946, 356, -0.82, 102, 11.6, 3, 1);
-  growBranch(912, 378, -2.74, 82, 7.6, 2, -1);
-  growBranch(958, 376, -0.44, 78, 7.2, 2, 1);
+  // Primary structural boughs growing seamlessly out of the unified trunk crown
+  growBranch(924, 384, -2.26, 102, 13.5, 3, -1);
+  growBranch(933, 378, -1.62, 114, 13.0, 3, -1);
+  growBranch(946, 384, -0.88, 106, 13.2, 3, 1);
+  growBranch(914, 404, -2.62, 84, 8.6, 2, -1);
+  growBranch(958, 402, -0.5, 80, 8.2, 2, 1);
 
   // Overlapping individual leaves clustered organically around every branch tip
   const canopyLeaves: LeafInstance[] = [];
@@ -625,28 +631,30 @@ export const SeasonalBackdrop: React.FC<SeasonalBackdropProps> = ({
         {/* Tree ground shadow */}
         <ellipse cx="948" cy="512" rx="158" ry="20" fill="#2a2219" opacity="0.28" />
 
-        {/* Hand-shaped bark trunk & root flare */}
-        <path
-          d="M866 516 Q902 502 906 462 Q912 414 900 376 Q894 350 874 328 Q910 344 926 368 Q930 338 920 302 L938 286 Q952 322 950 348 Q974 324 998 310 Q976 346 964 380 Q954 416 964 464 Q970 494 1012 510 Q984 506 972 504 L990 520 Q956 512 942 506 Q930 516 904 522 L916 504 Q890 516 866 516Z"
-          fill="url(#canopy-bark)"
-        />
-        {/* Vertical bark grain highlights */}
-        <g fill="none" stroke="#b17b4c" opacity="0.52" strokeLinecap="round">
-          <path d="M922 496 Q930 452 920 412 T912 364" strokeWidth="2.8" />
-          <path d="M942 502 Q936 464 942 426 T938 362" strokeWidth="2.2" />
-          <path d="M956 492 Q946 456 952 416" strokeWidth="1.6" />
-          <path d="M910 482 Q918 446 908 412" strokeWidth="1.6" />
-        </g>
+        {/* Unified Continuous Tree Silhouette — ONE shared bark color for trunk, joints, and every branch */}
+        <g fill="#4b3526">
+          {/* Smooth tapered trunk & flared root base merging seamlessly into the crown */}
+          <path d="M862 518 Q902 504 907 464 Q911 422 908 386 Q914 358 935 352 Q956 358 962 386 Q959 422 965 466 Q972 496 1016 512 Q986 508 972 506 L992 522 Q956 514 942 508 Q928 518 902 524 L916 506 Q888 518 862 518Z" />
 
-        {/* Tapered Organic Branches — seamless bark fill pass, then soft sunlight highlight pass */}
-        <g>
+          {/* Smooth circular shoulder fillet bridging the trunk crown & all primary boughs */}
+          <ellipse cx="935" cy="382" rx="30" ry="24" />
+
+          {/* Continuous tapered branches + rounded fork fillets (zero notches or breaks) */}
           {scene.branches.map((b, i) => (
-            <path key={`bark-${i}`} d={b.d} fill={b.fill} />
+            <React.Fragment key={i}>
+              <path d={b.d} />
+              <circle cx={b.jointX.toFixed(1)} cy={b.jointY.toFixed(1)} r={b.jointR.toFixed(2)} />
+            </React.Fragment>
           ))}
         </g>
-        <g opacity="0.58">
+
+        {/* Subtle cohesive bark grain & sunlit edge highlights running continuously up trunk and limbs */}
+        <g fill="none" stroke="#9e714c" strokeLinecap="round" opacity="0.34">
+          <path d="M920 498 Q928 454 920 412 Q918 392 924 378" strokeWidth="2.4" />
+          <path d="M942 502 Q936 462 942 424 Q944 402 938 380" strokeWidth="2" />
+          <path d="M956 492 Q948 458 954 420" strokeWidth="1.5" />
           {scene.branches.map((b, i) =>
-            b.hiD ? <path key={`hi-${i}`} d={b.hiD} fill="#a06d48" /> : null
+            b.hiD ? <path key={`hi-${i}`} d={b.hiD} strokeWidth="2.2" /> : null
           )}
         </g>
 
