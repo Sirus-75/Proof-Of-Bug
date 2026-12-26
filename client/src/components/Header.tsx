@@ -142,14 +142,13 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onToggleTraceDrawer}
-            className={`inline-flex items-center gap-1.5 border border-[#804e30] px-3 py-1.5 text-xs font-semibold transition ${
+            className={`neo-clay inline-flex items-center gap-1.5 border border-[#804e30]/75 px-3 py-1.5 text-xs font-semibold transition ${
               traceDrawerOpen
                 ? 'bg-[#362b24] text-[#f3e7d0]'
                 : 'bg-[#d6cbb6] text-[#271c14] hover:bg-[#cfc2a9]'
             }`}
             style={{
-              borderRadius: '5px 7px 4px 6px',
-              filter: 'drop-shadow(2px 4px 5px #2b1a0c44)',
+              borderRadius: '8px',
             }}
             aria-pressed={traceDrawerOpen}
           >

@@ -277,10 +277,10 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
                       type="button"
                       disabled={sending}
                       onClick={() => setSelectedOption(opt.id)}
-                      className={`flex w-full items-start gap-3 rounded-lg border px-4 py-3 text-left text-sm font-medium transition ${
+                      className={`flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium transition ${
                         isSelected
-                          ? 'border-[#cb922a] bg-[#d6cbb6] text-[#271c14]'
-                          : 'border-[#804e30]/60 bg-[#271c14]/85 text-[#f3e7d0] hover:border-[#cb922a]/60 hover:bg-[#271c14]'
+                          ? 'border-[#cb922a] bg-[#d6cbb6] text-[#271c14] neo-clay'
+                          : 'neo-ink-btn border-[#804e30]/45 bg-[#2d2118] text-[#f3e7d0] hover:border-[#cb922a]/55'
                       }`}
                     >
                       <span
