@@ -10,13 +10,14 @@ import {
   AlertCircle,
   FileCode2,
   ArrowLeft,
-  Wand2,
 } from 'lucide-react';
 import type { AnalyzeCodeRequest } from '../lib/types';
+import { FrogMascot, type FrogMascotState } from '@/components/ui/ai-agent-mascot';
 
 export interface IntakeViewProps {
   analyzing: boolean;
   error: string | null;
+  mascotState?: FrogMascotState;
   onAnalyze: (payload: AnalyzeCodeRequest) => Promise<void> | void;
   onBackToLanding?: () => void;
 }
@@ -38,6 +39,7 @@ function pickHighlightHint(filename: string, code: string): 'python' | 'js' | 't
 export const IntakeView: React.FC<IntakeViewProps> = ({
   analyzing,
   error,
+  mascotState = 'idle',
   onAnalyze,
   onBackToLanding,
 }) => {
@@ -47,7 +49,6 @@ export const IntakeView: React.FC<IntakeViewProps> = ({
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Subtle editor syntax highlight only — the AI backend auto-detects the canonical language
   const langExtension = useMemo(() => {
     const hint = pickHighlightHint(filename, code);
     if (hint === 'python') return [python()];
@@ -64,9 +65,7 @@ export const IntakeView: React.FC<IntakeViewProps> = ({
     const reader = new FileReader();
     reader.onload = () => {
       const content = typeof reader.result === 'string' ? reader.result : '';
-      if (content) {
-        setCode(content);
-      }
+      if (content) setCode(content);
     };
     reader.readAsText(file);
   };
@@ -93,151 +92,243 @@ export const IntakeView: React.FC<IntakeViewProps> = ({
     });
   };
 
+  const effectiveMascot: FrogMascotState = analyzing
+    ? 'thinking'
+    : error
+      ? 'limit'
+      : code.trim().length > 0
+        ? 'working'
+        : mascotState;
+
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-8 md:px-6 lg:py-10">
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+    <div
+      className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col justify-center px-5 py-8 md:px-8 lg:py-10"
+      style={{ fontFamily: "'Zen Kaku Gothic New', sans-serif" }}
+    >
+      <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
+        {/* Left column: Calm Wabi-Sabi headline + live 3D Froggy companion */}
+        <div className="flex flex-col items-start lg:col-span-4">
           {onBackToLanding && (
             <button
               type="button"
               onClick={onBackToLanding}
-              className="mb-2 inline-flex items-center gap-1 text-xs font-medium text-slate-400 transition hover:text-slate-200"
+              className="mb-5 inline-flex items-center gap-1.5 border border-[#804e30] bg-[#d6cbb6] px-3.5 py-1.5 text-xs font-semibold text-[#271c14] transition hover:bg-[#cfc2a9]"
+              style={{
+                borderRadius: '5px 7px 4px 6px',
+                filter: 'drop-shadow(2px 5px 6px #2b1a0c55)',
+              }}
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>Back</span>
             </button>
           )}
-          <h1 className="text-2xl font-bold tracking-tight text-slate-50">
-            Submit Code for Review
+
+          <h1
+            className="text-3xl leading-[1.12] tracking-[-0.02em] text-[#271c14] sm:text-5xl"
+            style={{ fontFamily: "'Shippori Mincho', serif", fontWeight: 800 }}
+          >
+            Submit your code.
           </h1>
-          <p className="mt-1 text-sm text-slate-300/80">
-            Write, paste, or drop any source file. The AI automatically detects the language and
-            uncovers underlying faults.
+          <p className="mt-4 max-w-sm text-[15px] font-medium leading-relaxed text-[#271c14]/88">
+            Write, paste, or drop any source file. The language is detected automatically — no
+            setup needed.
           </p>
-        </div>
 
-        <div className="inline-flex items-center gap-1.5 self-start rounded-full border border-indigo-400/25 bg-indigo-500/10 px-3 py-1 text-[11px] font-medium text-indigo-200 backdrop-blur sm:self-auto">
-          <Wand2 className="h-3.5 w-3.5 text-indigo-300" />
-          <span>Auto-detect language</span>
-        </div>
-      </div>
-
-      {error && (
-        <div className="mb-5 flex items-center gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-sm text-rose-200 backdrop-blur">
-          <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
-          <span>{error}</span>
-        </div>
-      )}
-
-      <form
-        onSubmit={handleSubmit}
-        className="flex flex-1 flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#0D111C]/75 shadow-[0_24px_80px_-20px_rgba(0,0,0,0.7)] backdrop-blur-xl"
-      >
-        {/* Top Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-white/[0.02] px-4 py-3">
-          <div className="flex min-w-[200px] flex-1 items-center gap-2.5">
-            <FileCode2 className="h-4 w-4 shrink-0 text-violet-300" />
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Optional title or filename (e.g. Worker.java, cache.py, server.go)"
-              className="w-full max-w-md rounded-xl border border-white/10 bg-black/30 px-3 py-1.5 text-xs text-slate-100 placeholder-slate-400 focus:border-violet-400/60 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
-            />
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept={ACCEPTED_EXTENSIONS}
-              onChange={handleFileChange}
-              className="hidden"
-            />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-xs font-medium text-slate-100 transition hover:border-violet-400/45 hover:bg-white/[0.12]"
+          {/* 3D Froggy seated directly alongside the code upload area */}
+          <div className="mt-6 flex w-full flex-col items-center lg:items-start">
+            <div
+              className="relative inline-flex flex-col items-center border border-[#804e30] bg-[#d6cbb6] px-5 pb-4 pt-2"
+              style={{
+                borderRadius: '18px 8px 14px 10px',
+                filter: 'drop-shadow(3px 8px 8px #2b1a0c66)',
+              }}
             >
-              <Upload className="h-3.5 w-3.5 text-violet-300" />
-              <span>Upload file</span>
-            </button>
+              <FrogMascot
+                state={effectiveMascot}
+                size={190}
+                name="Frogurt"
+                followPointer
+                statusLabels={{
+                  idle: 'Waiting for code…',
+                  working: 'Ready to inspect',
+                  thinking: 'Scanning faults…',
+                  done: 'All verified',
+                  limit: 'Check error above',
+                }}
+              />
+            </div>
           </div>
         </div>
 
-        {/* Editable CodeMirror Workspace with Drag & Drop */}
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setIsDragging(true);
-          }}
-          onDragLeave={() => setIsDragging(false)}
-          onDrop={handleDrop}
-          className={`relative min-h-[340px] flex-1 overflow-auto transition ${
-            isDragging ? 'bg-violet-950/25 ring-2 ring-inset ring-violet-400' : ''
-          }`}
-        >
-          <CodeMirror
-            value={code}
-            height="100%"
-            minHeight="340px"
-            theme={oneDark}
-            extensions={langExtension}
-            onChange={setCode}
-            placeholder="Paste or write code in any language — Python, JavaScript, TypeScript, Java, C++, Go, Rust, Ruby, PHP, SQL, Bash…"
-            basicSetup={{
-              lineNumbers: true,
-              foldGutter: false,
-              highlightActiveLine: true,
-              bracketMatching: true,
-              closeBrackets: true,
-              autocompletion: true,
-            }}
-          />
-
-          {isDragging && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#090B14]/80 backdrop-blur-sm">
-              <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-violet-400 bg-violet-500/10 px-8 py-6 text-violet-200">
-                <Upload className="h-6 w-6" />
-                <span className="text-sm font-medium">Drop any source file to load it</span>
-              </div>
+        {/* Right column: Clay Slab Code Upload & Editor Frame with ONE gold kintsugi mend */}
+        <div className="lg:col-span-8">
+          {error && (
+            <div
+              className="mb-4 flex items-center gap-2 border border-[#804e30] bg-[#362b24] px-4 py-3 text-sm font-medium text-[#f3e7d0]"
+              style={{
+                borderRadius: '6px 8px 5px 7px',
+                filter: 'drop-shadow(3px 8px 8px #2b1a0c66)',
+              }}
+            >
+              <AlertCircle className="h-4 w-4 shrink-0 text-[#cb922a]" />
+              <span>{error}</span>
             </div>
           )}
-        </div>
 
-        {/* Footer Action Bar */}
-        <div className="flex flex-col gap-3 border-t border-white/10 bg-white/[0.02] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-            <span>Flexible multi-language review — no manual selection needed</span>
-            {filename && (
-              <>
-                <span className="h-3 w-px bg-white/15" />
-                <span className="rounded-md bg-white/[0.06] px-2 py-0.5 font-mono text-slate-200">
-                  {filename}
-                </span>
-              </>
-            )}
-          </div>
-
-          <button
-            type="submit"
-            disabled={!code.trim() || analyzing}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500 px-6 py-2.5 text-sm font-semibold text-white shadow-[0_8px_28px_-6px_rgba(124,58,237,0.65)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+          <form
+            onSubmit={handleSubmit}
+            className="relative flex flex-col overflow-hidden border-2 border-[#804e30] bg-[#d6cbb6]"
+            style={{
+              borderRadius: '14px 6px 12px 8px',
+              filter: 'drop-shadow(3px 8px 8px #2b1a0c66)',
+            }}
           >
-            {analyzing ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span>Analyzing Code…</span>
-              </>
-            ) : (
-              <>
-                <Sparkles className="h-4 w-4" />
-                <span>Analyze Code</span>
-              </>
-            )}
-          </button>
+            {/* Subtle clay surface grain on slab frame (outside the editor text!) */}
+            <div
+              className="pointer-events-none absolute inset-0 opacity-[0.3] mix-blend-multiply"
+              style={{ filter: 'url(#ws-clay)', backgroundColor: '#cbbda2' }}
+              aria-hidden="true"
+            />
+
+            {/* Single honest flaw mended in plain sight (#cb922a) on the bottom-right rim */}
+            <svg
+              viewBox="0 0 120 120"
+              className="pointer-events-none absolute bottom-0 right-0 z-20 h-20 w-20"
+              aria-hidden="true"
+            >
+              <path
+                d="M 120 18 L 96 48 L 102 76 L 68 120"
+                fill="none"
+                stroke="#271c14"
+                strokeWidth="4.5"
+                strokeLinecap="round"
+                opacity="0.35"
+              />
+              <path
+                d="M 120 18 L 96 48 L 102 76 L 68 120"
+                fill="none"
+                stroke="#cb922a"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+              />
+            </svg>
+
+            {/* Top Clay Toolbar */}
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-[#804e30]/60 bg-[#d6cbb6]/90 px-4 py-3">
+              <div className="flex min-w-[200px] flex-1 items-center gap-2.5">
+                <FileCode2 className="h-4 w-4 shrink-0 text-[#804e30]" />
+                <input
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="Optional title or filename (e.g. Worker.java, cache.py, main.go)"
+                  className="w-full max-w-md border border-[#804e30]/65 bg-[#f3e7d0]/85 px-3 py-1.5 text-xs font-medium text-[#271c14] placeholder-[#271c14]/50 focus:border-[#362b24] focus:outline-none"
+                  style={{ borderRadius: '5px 7px 4px 6px' }}
+                />
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept={ACCEPTED_EXTENSIONS}
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 border border-[#804e30] bg-[#362b24] px-3.5 py-1.5 text-xs font-semibold text-[#f3e7d0] transition hover:bg-[#271c14]"
+                  style={{ borderRadius: '4px 7px 5px 6px' }}
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>Upload file</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Editable Dark Charcoal Ink Tablet (CodeMirror 6) */}
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={handleDrop}
+              className={`relative z-10 min-h-[340px] flex-1 overflow-auto bg-[#271c14] transition ${
+                isDragging ? 'ring-2 ring-inset ring-[#cb922a]' : ''
+              }`}
+            >
+              <CodeMirror
+                value={code}
+                height="100%"
+                minHeight="340px"
+                theme={oneDark}
+                extensions={langExtension}
+                onChange={setCode}
+                placeholder="Paste or write code in any language — Python, JavaScript, TypeScript, Java, C++, Go, Rust, Ruby, PHP, SQL, Bash…"
+                basicSetup={{
+                  lineNumbers: true,
+                  foldGutter: false,
+                  highlightActiveLine: true,
+                  bracketMatching: true,
+                  closeBrackets: true,
+                  autocompletion: true,
+                }}
+              />
+
+              {isDragging && (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#271c14]/88 backdrop-blur-sm">
+                  <div
+                    className="flex flex-col items-center gap-2 border border-dashed border-[#cb922a] bg-[#362b24] px-8 py-6 text-[#f3e7d0]"
+                    style={{ borderRadius: '10px 6px 12px 8px' }}
+                  >
+                    <Upload className="h-6 w-6 text-[#cb922a]" />
+                    <span className="text-sm font-semibold">Drop any source file to load it</span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Footer Clay Bar */}
+            <div className="relative z-10 flex flex-col gap-3 border-t border-[#804e30]/60 bg-[#d6cbb6]/90 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#271c14]/80">
+                <span>Language auto-detected by AI</span>
+                {filename && (
+                  <>
+                    <span className="h-3 w-px bg-[#804e30]/50" />
+                    <span className="rounded bg-[#362b24]/12 px-2 py-0.5 font-mono text-[#271c14]">
+                      {filename}
+                    </span>
+                  </>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={!code.trim() || analyzing}
+                className="inline-flex items-center justify-center gap-2 border border-[#804e30] bg-[#362b24] px-6 py-2.5 text-sm font-bold tracking-[0.03em] text-[#f3e7d0] transition hover:bg-[#271c14] disabled:cursor-not-allowed disabled:opacity-45"
+                style={{
+                  borderRadius: '6px 9px 5px 8px',
+                  filter: 'drop-shadow(2px 5px 6px #2b1a0c55)',
+                }}
+              >
+                {analyzing ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Analyzing Code…</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-4 w-4" />
+                    <span>Analyze Code</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
         </div>
-      </form>
+      </div>
     </div>
   );
 };

@@ -66,27 +66,65 @@ export const App: React.FC = () => {
   const currentFaultNumber = session ? session.currentFaultIndex + 1 : undefined;
   const totalFaults = session?.faults.length;
 
-  // Act 3: Surrealism Main Workspace with live 3D AI Agent Mascot
+  // Act 3: Wabi-Sabi Main Workspace (code upload + review) with live 3D FrogMascot
   return (
-    <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#090B14] text-slate-100">
-      {/* Surrealist ambient floating dream-auroras */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
-        <motion.div
-          className="absolute -left-32 -top-28 h-[420px] w-[420px] rounded-full bg-violet-600/18 blur-[120px]"
-          animate={{ x: [0, 38, 0], y: [0, 24, 0], scale: [1, 1.08, 1] }}
-          transition={{ duration: 18, repeat: Infinity, ease: 'easeInOut' }}
-        />
-        <motion.div
-          className="absolute -right-28 top-1/4 h-[380px] w-[380px] rounded-full bg-cyan-500/14 blur-[120px]"
-          animate={{ x: [0, -30, 0], y: [0, 35, 0], scale: [1, 1.06, 1] }}
-          transition={{ duration: 22, repeat: Infinity, ease: 'easeInOut' }}
-        />
-        <motion.div
-          className="absolute bottom-[-120px] left-1/3 h-[360px] w-[480px] rounded-full bg-fuchsia-500/12 blur-[130px]"
-          animate={{ x: [0, 26, 0], y: [0, -22, 0] }}
-          transition={{ duration: 20, repeat: Infinity, ease: 'easeInOut' }}
-        />
-      </div>
+    <div
+      className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#a99478] text-[#271c14]"
+      style={{ fontFamily: "'Zen Kaku Gothic New', sans-serif" }}
+    >
+      {/* Inline SVG Lighting & Grain Filters (feTurbulence + feDiffuseLighting) */}
+      <svg className="pointer-events-none fixed h-0 w-0" aria-hidden="true">
+        <defs>
+          <filter id="ws-plaster" x="0%" y="0%" width="100%" height="100%">
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.68"
+              numOctaves="4"
+              seed="14"
+              result="noise"
+            />
+            <feDiffuseLighting
+              in="noise"
+              lightingColor="#d6cbb6"
+              surfaceScale="0.85"
+              result="lit"
+            >
+              <feDistantLight azimuth="48" elevation="62" />
+            </feDiffuseLighting>
+          </filter>
+          <filter id="ws-clay" x="0%" y="0%" width="100%" height="100%">
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.42"
+              numOctaves="5"
+              seed="7"
+              result="clayNoise"
+            />
+            <feDiffuseLighting
+              in="clayNoise"
+              lightingColor="#e8dcc6"
+              surfaceScale="1.7"
+              result="clayLit"
+            >
+              <feDistantLight azimuth="52" elevation="52" />
+            </feDiffuseLighting>
+          </filter>
+        </defs>
+      </svg>
+
+      {/* Very faint plaster grain — faded out behind left text area */}
+      <div
+        className="pointer-events-none fixed inset-0 opacity-[0.2] mix-blend-multiply"
+        style={{
+          filter: 'url(#ws-plaster)',
+          backgroundColor: '#a99478',
+          WebkitMaskImage:
+            'linear-gradient(100deg, transparent 0%, rgba(0,0,0,0.08) 38%, rgba(0,0,0,0.72) 70%, rgba(0,0,0,1) 100%)',
+          maskImage:
+            'linear-gradient(100deg, transparent 0%, rgba(0,0,0,0.08) 38%, rgba(0,0,0,0.72) 70%, rgba(0,0,0,1) 100%)',
+        }}
+        aria-hidden="true"
+      />
 
       <div className="relative z-10 flex h-full w-full flex-col">
         <Header
@@ -113,16 +151,20 @@ export const App: React.FC = () => {
               initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
-              className="mx-4 mt-3 flex shrink-0 items-center justify-between gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-2 text-xs text-rose-200 backdrop-blur"
+              className="mx-4 mt-3 flex shrink-0 items-center justify-between gap-2 border border-[#804e30] bg-[#362b24] px-4 py-2 text-xs font-medium text-[#f3e7d0]"
+              style={{
+                borderRadius: '6px 8px 5px 7px',
+                filter: 'drop-shadow(2px 5px 6px #2b1a0c55)',
+              }}
             >
               <span className="flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+                <AlertCircle className="h-4 w-4 shrink-0 text-[#cb922a]" />
                 <span>{error}</span>
               </span>
               <button
                 type="button"
                 onClick={clearError}
-                className="rounded p-0.5 text-rose-300 transition hover:bg-rose-500/20 hover:text-white"
+                className="rounded p-0.5 text-[#f3e7d0]/75 transition hover:text-[#f3e7d0]"
                 aria-label="Dismiss error"
               >
                 <X className="h-3.5 w-3.5" />
@@ -137,6 +179,7 @@ export const App: React.FC = () => {
             <IntakeView
               analyzing={analyzing}
               error={error}
+              mascotState={mascotState}
               onAnalyze={async (payload) => {
                 await analyzeCode(payload);
               }}
@@ -195,22 +238,24 @@ export const App: React.FC = () => {
         </main>
       </div>
 
-      {/* Live 3D FrogMascot AI Agent Companion (bottom-left floating surrealist charm) */}
-      <div className="pointer-events-none fixed bottom-3 left-3 z-30 hidden sm:block">
-        <FrogMascot
-          state={mascotState}
-          size={132}
-          name="Proof Agent"
-          followPointer
-          statusLabels={{
-            idle: null,
-            thinking: analyzing ? 'Scanning code…' : 'Thinking…',
-            working: 'Tracing runtime…',
-            done: 'All faults verified',
-            limit: 'Re-check that step',
-          }}
-        />
-      </div>
+      {/* Live 3D FrogMascot companion floating during active review sessions */}
+      {session && (
+        <div className="pointer-events-none fixed bottom-3 left-3 z-30 hidden sm:block">
+          <FrogMascot
+            state={mascotState}
+            size={128}
+            name="Frogurt"
+            followPointer
+            statusLabels={{
+              idle: null,
+              thinking: analyzing ? 'Scanning code…' : 'Thinking…',
+              working: 'Tracing runtime…',
+              done: 'All faults verified',
+              limit: 'Re-check that step',
+            }}
+          />
+        </div>
+      )}
 
       {/* Collapsible Review Trace Drawer (CLOSED by default) */}
       <ReviewTraceDrawer
