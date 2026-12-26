@@ -4,12 +4,10 @@ import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 
 /*
- * Particle Agent: a serene, faceless figure made of light-rimmed particles
- * reflecting what the AI agent is doing (idle, listening, thinking, reading,
- * speaking, review, error, asleep, done).
- *
- * Self-contained HTML5 Canvas 2D projection engine (works cleanly across all
- * GPUs/browsers with zero external 3D dependencies). Head follows cursor when idle.
+ * High-density sculptural Particle Agent bust.
+ * Stratified anatomical cross-sections + surface-area sampling + depth-faded
+ * obsidian core + pre-rendered luminous glow sprites = solid, glossy rim-lit
+ * figure that looks sharp at 60fps with zero 3D library overhead.
  */
 
 export type ParticleAgentState =
@@ -31,7 +29,9 @@ interface Point3D {
   ny: number;
   nz: number;
   seed: number;
+  angle: number;
   isEye?: boolean;
+  isRimBoost?: boolean;
 }
 
 function mulberry(seed: number) {
@@ -60,67 +60,117 @@ function bustSection(y: number) {
   let hz = 0;
   if (Math.abs(t) < 1) {
     const c = Math.sqrt(1 - t * t);
-    hx = 0.37 * c * (1 + 0.3 * t);
-    hz = 0.42 * c * (1 + 0.2 * t);
+    hx = 0.36 * c * (1 + 0.28 * t);
+    hz = 0.41 * c * (1 + 0.2 * t);
   }
   let bx = 0;
   let bz = 0;
-  if (y < 0.3) {
-    const slope = 0.16 + (-0.1 - y) * 1.9;
-    bx = -smoothMax(-smoothMax(0.16, slope, 0.16), -1.0, 0.3);
-    bz = 0.16 + 0.14 * smooth(-0.1, -0.6, y);
+  if (y < 0.28) {
+    const slope = 0.155 + (-0.08 - y) * 1.95;
+    bx = -smoothMax(-smoothMax(0.155, slope, 0.15), -0.98, 0.28);
+    bz = 0.16 + 0.15 * smooth(-0.08, -0.58, y);
   }
   return {
-    rx: smoothMax(hx, bx, 0.03),
-    rz: smoothMax(hz, bz, 0.03),
-    cz: -0.03 + 0.07 * smooth(-0.1, 0.25, y),
-    n: 2 + 0.6 * smooth(-0.15, -0.65, y),
+    rx: smoothMax(hx, bx, 0.028),
+    rz: smoothMax(hz, bz, 0.028),
+    cz: -0.025 + 0.075 * smooth(-0.1, 0.26, y),
+    n: 2 + 0.65 * smooth(-0.14, -0.62, y),
   };
 }
 
-function buildBustPoints(count: number): Point3D[] {
-  const rand = mulberry(42);
+function buildBustPoints(ringCount: number, pointsPerRing: number): Point3D[] {
+  const rand = mulberry(1337);
   const pts: Point3D[] = [];
-  const top = 1.0;
-  const bottom = -1.02;
-  const lift = 0.04;
+  const top = 0.99;
+  const bottom = -0.98;
+  const lift = 0.02;
 
-  for (let i = 0; i < count; i++) {
-    const u = rand();
-    const y = bottom + (top - bottom) * (0.28 * u + 0.72 * Math.sqrt(u));
+  // Stratified latitude rings give silky sculpted contours (no patchy holes!)
+  for (let r = 0; r < ringCount; r++) {
+    const v = r / (ringCount - 1);
+    const y = bottom + (top - bottom) * v;
     const sec = bustSection(y);
-    const theta = rand() * Math.PI * 2;
-    const c = Math.cos(theta);
-    const s = Math.sin(theta);
-    const e = 2 / sec.n;
-    const x = sec.rx * Math.sign(c) * Math.abs(c) ** e;
-    const z = sec.cz + sec.rz * Math.sign(s) * Math.abs(s) ** e;
+    const ringScale = Math.max(0.32, Math.min(1.5, (sec.rx + sec.rz) * 1.35));
+    const count = Math.round(pointsPerRing * ringScale);
+    const offset = (r % 2) * (Math.PI / Math.max(count, 1));
 
-    const len = Math.hypot(x / Math.max(sec.rx, 0.05), (y - 0.15) * 0.28, (z - sec.cz) / Math.max(sec.rz, 0.05)) || 1;
-    const nx = x / Math.max(sec.rx, 0.05) / len;
-    const ny = ((y - 0.15) * 0.28) / len;
-    const nz = ((z - sec.cz) / Math.max(sec.rz, 0.05)) / len;
+    for (let j = 0; j < count; j++) {
+      const jitter = (rand() - 0.5) * 0.04;
+      const theta = (j / count) * Math.PI * 2 + offset + jitter;
+      const c = Math.cos(theta);
+      const s = Math.sin(theta);
+      const e = 2 / sec.n;
+      const x = sec.rx * Math.sign(c) * Math.abs(c) ** e;
+      const z = sec.cz + sec.rz * Math.sign(s) * Math.abs(s) ** e;
 
-    pts.push({ x, y: y + lift, z, nx, ny, nz, seed: rand() });
+      // Finite-difference surface normal
+      const eps = 0.01;
+      const secUp = bustSection(Math.min(top, y + eps));
+      const secDn = bustSection(Math.max(bottom, y - eps));
+      const rxSlope = (secUp.rx - secDn.rx) / (2 * eps);
+      const rzSlope = (secUp.rz - secDn.rz) / (2 * eps);
+
+      const nRawX = c / Math.max(sec.rx, 0.04);
+      const nRawZ = s / Math.max(sec.rz, 0.04);
+      const nRawY = -(rxSlope * c * c + rzSlope * s * s) * 0.85;
+      const len = Math.hypot(nRawX, nRawY, nRawZ) || 1;
+
+      pts.push({
+        x,
+        y: y + lift,
+        z,
+        nx: nRawX / len,
+        ny: nRawY / len,
+        nz: nRawZ / len,
+        seed: rand(),
+        angle: theta,
+        isRimBoost: r % 3 === 0,
+      });
+    }
   }
 
-  // Subtle eye-slit particles
-  for (let i = 0; i < 180; i++) {
+  // Crisp almond eyes on the front of the head
+  for (let i = 0; i < 240; i++) {
     const side = i % 2 === 0 ? 1 : -1;
     const u = rand() * 2 - 1;
-    const v = (rand() * 2 - 1) * Math.sqrt(Math.max(0, 1 - u * u));
-    const x = side * (0.15 + u * 0.064);
-    const y = lift + 0.47 + v * 0.018 + 0.01 * u;
+    const v = (rand() * 2 - 1) * Math.pow(Math.max(0, 1 - u * u), 0.72);
+    const x = side * (0.145 + u * 0.064);
+    const y = lift + 0.47 + v * 0.019 + 0.012 * u;
     const sec = bustSection(y - lift);
     const fx = Math.min(0.99, Math.abs(x) / Math.max(sec.rx, 0.1));
-    const z = sec.cz + sec.rz * Math.pow(1 - Math.pow(fx, sec.n), 1 / sec.n) + 0.01;
-    pts.push({ x, y, z, nx: x * 0.3, ny: 0, nz: 0.95, seed: rand(), isEye: true });
+    const z = sec.cz + sec.rz * Math.pow(1 - Math.pow(fx, sec.n), 1 / sec.n) + 0.012;
+    pts.push({
+      x,
+      y,
+      z,
+      nx: x * 0.25,
+      ny: 0,
+      nz: 0.96,
+      seed: rand(),
+      angle: 0,
+      isEye: true,
+    });
   }
 
   return pts;
 }
 
-const BUST_CACHE = buildBustPoints(2600);
+const BUST_CACHE = buildBustPoints(84, 72);
+
+// Pre-render soft radial glow dot sprites once per color family
+function makeSprite(rgb: [number, number, number]): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = c.height = 32;
+  const g = c.getContext("2d")!;
+  const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  grad.addColorStop(0, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},1)`);
+  grad.addColorStop(0.32, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.65)`);
+  grad.addColorStop(0.65, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.16)`);
+  grad.addColorStop(1, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0)`);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 32, 32);
+  return c;
+}
 
 export interface ParticleAgentProps {
   state?: ParticleAgentState;
@@ -131,7 +181,7 @@ export interface ParticleAgentProps {
 export function ParticleAgent({
   state = "idle",
   className,
-  accentColor = [234, 227, 213],
+  accentColor = [243, 231, 208],
 }: ParticleAgentProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<ParticleAgentState>(state);
@@ -142,6 +192,11 @@ export function ParticleAgent({
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+
+    const baseSprite = makeSprite(accentColor);
+    const goldSprite = makeSprite([236, 182, 74]);
+    const jadeSprite = makeSprite([156, 214, 174]);
+    const rustSprite = makeSprite([224, 112, 82]);
 
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let raf = 0;
@@ -168,7 +223,11 @@ export function ParticleAgent({
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
-      if (w > 0 && h > 0 && (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr))) {
+      if (
+        w > 0 &&
+        h > 0 &&
+        (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr))
+      ) {
         canvas.width = Math.round(w * dpr);
         canvas.height = Math.round(h * dpr);
       }
@@ -187,43 +246,65 @@ export function ParticleAgent({
     function frame(now: number) {
       raf = 0;
       if (!visible || !ctx || !canvas) return;
-      const t = reduceMotion ? 1.2 : now / 1000 - start;
+      const t = reduceMotion ? 1.4 : now / 1000 - start;
       const st = stateRef.current;
 
-      // Smooth pointer tracking only when idle/listening
-      const follow = st === "idle" || st === "listening" ? 1 : 0;
-      pointer.x += (pointer.tx * follow - pointer.x) * 0.06;
-      pointer.y += (pointer.ty * follow - pointer.y) * 0.06;
+      const follow = st === "idle" || st === "listening" ? 1 : 0.25;
+      pointer.x += (pointer.tx * follow - pointer.x) * 0.065;
+      pointer.y += (pointer.ty * follow - pointer.y) * 0.065;
 
       const w = canvas.width;
       const h = canvas.height;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       ctx.clearRect(0, 0, w, h);
 
-      const scale = Math.min(w, h) * 0.44;
-      const cx = w / 2;
-      const cy = h * 0.56;
+      // Soft warm ambient halo behind the bust
+      const halo = ctx.createRadialGradient(
+        w * 0.5,
+        h * 0.44,
+        w * 0.04,
+        w * 0.5,
+        h * 0.46,
+        Math.min(w, h) * 0.48
+      );
+      if (st === "done") {
+        halo.addColorStop(0, "rgba(156, 214, 174, 0.14)");
+      } else if (st === "thinking" || st === "review") {
+        halo.addColorStop(0, "rgba(203, 146, 42, 0.16)");
+      } else if (st === "error") {
+        halo.addColorStop(0, "rgba(224, 112, 82, 0.14)");
+      } else {
+        halo.addColorStop(0, "rgba(243, 231, 208, 0.11)");
+      }
+      halo.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, w, h);
+
+      const scale = Math.min(w, h) * 0.46;
+      const cx = w * 0.5;
+      const cy = h * 0.54;
 
       const yaw =
         st === "thinking"
-          ? Math.sin(t * 0.6) * 0.22
+          ? Math.sin(t * 0.65) * 0.24
           : st === "asleep"
             ? 0
-            : pointer.x * 0.28 + Math.sin(t * 0.35) * 0.08;
+            : pointer.x * 0.3 + Math.sin(t * 0.32) * 0.06;
       const pitch =
         st === "asleep"
           ? 0.24
           : st === "listening"
-            ? -0.06 + pointer.y * 0.1
-            : pointer.y * 0.16 + Math.sin(t * 0.4) * 0.03;
+            ? -0.05 + pointer.y * 0.1
+            : pointer.y * 0.16 + Math.sin(t * 0.42) * 0.025;
 
       const cosY = Math.cos(yaw);
       const sinY = Math.sin(yaw);
       const cosP = Math.cos(pitch);
       const sinP = Math.sin(pitch);
 
-      const [ar, ag, ab] = accentColor;
-      const breath = 1 + Math.sin(t * 1.4) * 0.015;
+      const breath = 1 + Math.sin(t * 1.4) * 0.013;
+
+      ctx.globalCompositeOperation = "lighter";
 
       for (let i = 0; i < BUST_CACHE.length; i++) {
         const pt = BUST_CACHE[i];
@@ -231,40 +312,58 @@ export function ParticleAgent({
         let y = pt.y * breath;
         let z = pt.z * breath;
 
-        let extraGlow = 0;
+        const isHead = smooth(0.08, 0.26, y - 0.02);
+        let glow = 0;
+        let sprite = baseSprite;
 
         if (st === "thinking") {
-          const band = Math.floor((y - 0.04) * 9);
-          const wave = Math.pow(0.5 + 0.5 * Math.sin(Math.atan2(x, z) * 2 + t * ((band % 2 === 0 ? 1 : -1) * 2.6 + pt.seed)), 5);
-          extraGlow += wave * 0.72;
-          const lift = wave * 0.028 * (pt.y > 0.08 ? 1 : 0.3);
-          x += pt.nx * lift;
-          z += pt.nz * lift;
-        } else if (st === "listening") {
-          if (y > 0.08) extraGlow += 0.22 * smooth(0.1, 0.7, pt.nz);
+          const band = Math.floor((y - 0.02) * 11);
+          const spd = (band % 2 === 0 ? 1 : -1) * (1.8 + (Math.abs(band) % 3) * 0.8);
+          const streak = Math.pow(0.5 + 0.5 * Math.sin(pt.angle * 2 + t * spd + band * 0.9), 6);
+          const climb = Math.pow(0.5 + 0.5 * Math.sin(y * 8 - t * 3.8), 10);
+          glow = isHead * streak * 1.1 + (1 - isHead) * climb * 0.55;
+          if (glow > 0.28) {
+            sprite = goldSprite;
+            const lift = glow * 0.022;
+            x += pt.nx * lift;
+            z += pt.nz * lift;
+          }
         } else if (st === "review" || st === "reading") {
-          const beamY = 1.0 - ((t * 0.42) % 1) * 2.0;
-          const beam = Math.exp(-Math.pow((y - beamY) * 10, 2));
-          extraGlow += beam * 0.85;
+          const pass = (t * 0.36) % 1;
+          const beamY = 1.05 - pass * 2.1;
+          const beam = Math.exp(-Math.pow((y - beamY) * 13, 2));
+          const scanLines =
+            Math.abs(Math.sin(y * 32)) > 0.92 && y > beamY && y < beamY + 0.72 ? 0.35 : 0;
+          glow = beam * 1.25 + scanLines;
+          if (beam > 0.22) sprite = goldSprite;
+        } else if (st === "listening") {
+          glow = isHead * 0.22 * smooth(0.15, 0.75, pt.nz);
         } else if (st === "speaking") {
           const mouthY = Math.abs(y - 0.32);
-          const wave = 0.02 + Math.abs(Math.sin(t * 9) * Math.sin(t * 3.1)) * 0.06;
-          if (Math.abs(x) < 0.16 && pt.nz > 0.3 && mouthY < wave) {
-            extraGlow += 0.9;
+          const wave = 0.015 + Math.abs(Math.sin(t * 8.5) * Math.sin(t * 3.1)) * 0.055;
+          if (Math.abs(x) < 0.16 && pt.nz > 0.35 && mouthY < wave) {
+            glow = 1.15;
+            sprite = goldSprite;
           }
         } else if (st === "error") {
-          const slice = Math.floor(y * 14);
-          const slip = Math.sin(slice * 11 + Math.floor(t * 6) * 3.1);
-          if (Math.abs(slip) > 0.78) {
+          const slice = Math.floor(y * 15);
+          const slip = Math.sin(slice * 13 + Math.floor(t * 6.5) * 3.7);
+          if (Math.abs(slip) > 0.76) {
             x += slip * 0.1;
-            extraGlow += 0.6;
+            glow = 0.9;
+            sprite = rustSprite;
           }
         } else if (st === "done") {
-          const pulse = Math.pow(0.5 + 0.5 * Math.sin(t * 3 - y * 4), 4);
-          extraGlow += pulse * 0.55;
+          const pulse = Math.pow(0.5 + 0.5 * Math.sin(t * 2.8 - y * 4.5), 5);
+          glow = pulse * 0.95;
+          if (pulse > 0.28) sprite = jadeSprite;
+        } else {
+          // Gentle travelling shimmer along the rim in idle
+          const wave = Math.pow(0.5 + 0.5 * Math.sin(y * 3.2 - t * 1.2 + pt.angle), 7);
+          glow = wave * 0.24;
         }
 
-        // Rotate
+        // Rotate into camera space
         const rx = cosY * x + sinY * z;
         const rz1 = -sinY * x + cosY * z;
         const ry = cosP * y - sinP * rz1;
@@ -272,49 +371,55 @@ export function ParticleAgent({
 
         const rnx = cosY * pt.nx + sinY * pt.nz;
         const rnz1 = -sinY * pt.nx + cosY * pt.nz;
+        const rny = cosP * pt.ny - sinP * rnz1;
         const rnz = sinP * pt.ny + cosP * rnz1;
 
-        // Back-face fade + rim light
-        if (rnz < -0.25 && !pt.isEye) continue;
-        const rim = Math.pow(1 - Math.max(0, rnz), 1.85);
-        const keyLight = Math.max(0, -rnx * 0.45 + pt.ny * 0.55 + rnz * 0.4);
-        const hemFade = smooth(-0.98, -0.35, pt.y);
+        if (rnz < -0.18 && !pt.isEye) continue;
 
-        let alpha = (0.08 + rim * 0.65 + keyLight * 0.2 + extraGlow * 0.65) * hemFade;
-        if (st === "asleep") alpha *= 0.45;
+        const rim = Math.pow(1 - Math.max(0, rnz), 2.1);
+        const keyLight = Math.pow(Math.max(0, -rnx * 0.5 + rny * 0.65 + rnz * 0.42), 2.0);
+        const hemFade = smooth(-0.96, -0.32, pt.y);
+
+        let alpha = (0.045 + rim * 0.72 + keyLight * 0.18 + glow * 0.62) * hemFade;
+        if (pt.isRimBoost) alpha *= 1.15;
+        if (st === "asleep") alpha *= 0.4;
         if (pt.isEye) {
-          alpha = st === "reading" || st === "review" ? 0.92 : st === "listening" ? 0.42 : 0.12;
+          alpha =
+            st === "reading" || st === "review"
+              ? 0.95
+              : st === "thinking"
+                ? 0.55
+                : st === "done"
+                  ? 0.85
+                  : 0.22;
+          sprite = st === "done" ? jadeSprite : st === "review" ? goldSprite : baseSprite;
         }
 
-        const persp = 4.2 / (4.2 - rz);
+        if (alpha <= 0.025) continue;
+
+        const persp = 4.4 / (4.4 - rz);
         const sx = cx + rx * scale * persp;
         const sy = cy - ry * scale * persp;
-        const radius = (pt.isEye ? 1.45 : 0.95 + rim * 0.75 + extraGlow * 0.55) * dpr * persp;
+        const dotSize =
+          (pt.isEye ? 5.2 : 3.2 + rim * 3.4 + glow * 2.8) * dpr * persp;
 
-        if (alpha <= 0.02) continue;
-
-        let rCol = ar;
-        let gCol = ag;
-        let bCol = ab;
-        if (st === "error" && extraGlow > 0.3) {
-          rCol = 225;
-          gCol = 98;
-          bCol = 82;
-        } else if (st === "done" && extraGlow > 0.25) {
-          rCol = 152;
-          gCol = 212;
-          bCol = 178;
-        } else if (st === "thinking" && extraGlow > 0.3) {
-          rCol = 216;
-          gCol = 192;
-          bCol = 138;
-        }
-
-        ctx.fillStyle = `rgba(${rCol},${gCol},${bCol},${Math.min(0.95, alpha).toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(sx, sy, Math.max(0.6, radius), 0, Math.PI * 2);
-        ctx.fill();
+        ctx.globalAlpha = Math.min(0.92, alpha);
+        ctx.drawImage(sprite, sx - dotSize * 0.5, sy - dotSize * 0.5, dotSize, dotSize);
       }
+
+      // Orbiting fine gold ring when thinking or review
+      if (st === "thinking" || st === "review") {
+        ctx.globalAlpha = 0.32;
+        ctx.strokeStyle = "rgba(236, 182, 74, 0.75)";
+        ctx.lineWidth = 1.2 * dpr;
+        ctx.beginPath();
+        const ringY = cy - scale * (st === "thinking" ? 0.58 : 0.04 + Math.sin(t * 0.9) * 0.4);
+        ctx.ellipse(cx, ringY, scale * 0.58, scale * 0.12, Math.sin(t * 0.6) * 0.1, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = 1;
 
       if (visible && !reduceMotion) {
         raf = requestAnimationFrame(frame);
