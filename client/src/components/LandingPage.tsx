@@ -28,19 +28,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenApp }) => {
   const [selected, setSelected] = useState<ParticleAgentState>('idle');
   const activeTile = AGENT_TILES.find((t) => t.id === selected) ?? AGENT_TILES[0];
 
-  // Gentle roaming ambient dust motes across the plaster wall
+  // Gentle roaming ambient dust motes across the plaster wall (mix of tiny shimmering specks + soft motes)
   const roamingMotes = useMemo(
     () =>
-      Array.from({ length: 24 }, (_, i) => ({
+      Array.from({ length: 56 }, (_, i) => ({
         id: i,
-        left: `${(i * 41.7) % 96}%`,
-        top: `${(i * 57.3) % 92}%`,
-        size: 2.2 + (i % 4) * 1.1,
-        dx: (i % 2 === 0 ? 1 : -1) * (18 + (i % 5) * 8),
-        dy: -(22 + (i % 4) * 12),
-        duration: 9 + (i % 6) * 2.4,
-        delay: -(i % 8) * 1.3,
-        isGold: i % 5 === 0,
+        left: `${(i * 37.3 + (i % 7) * 5.1) % 98}%`,
+        top: `${(i * 53.7 + (i % 5) * 7.3) % 96}%`,
+        size: i % 3 === 0 ? 1.4 + (i % 2) * 0.8 : 2.2 + (i % 3) * 1.1,
+        dx: (i % 2 === 0 ? 1 : -1) * (14 + (i % 6) * 7),
+        dy: -(18 + (i % 5) * 10),
+        duration: 7.5 + (i % 7) * 2.1,
+        delay: -(i % 9) * 1.2,
+        isGold: i % 4 === 0,
       })),
     []
   );
