@@ -177,19 +177,12 @@ export const IntakeView: React.FC<IntakeViewProps> = ({
 
           <form
             onSubmit={handleSubmit}
-            className="relative flex flex-col overflow-hidden border-2 border-[#804e30] bg-[#d6cbb6]"
+            className="relative flex flex-col overflow-hidden border-2 border-[#804e30] bg-transparent"
             style={{
               borderRadius: '14px 6px 12px 8px',
               filter: 'drop-shadow(3px 8px 8px #2b1a0c66)',
             }}
           >
-            {/* Subtle clay surface grain on slab frame (outside the editor text!) */}
-            <div
-              className="pointer-events-none absolute inset-0 opacity-[0.3] mix-blend-multiply"
-              style={{ filter: 'url(#ws-clay)', backgroundColor: '#cbbda2' }}
-              aria-hidden="true"
-            />
-
             {/* Sliding transparent mirror sheen across the clay frame edge */}
             <div
               className="pointer-events-none absolute inset-0 z-20 overflow-hidden"
@@ -260,7 +253,7 @@ export const IntakeView: React.FC<IntakeViewProps> = ({
               </div>
             </div>
 
-            {/* Editable Dark Charcoal Ink Tablet (CodeMirror 6) */}
+            {/* Editable Translucent Dark Ink Tablet (CodeMirror 6) */}
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -268,7 +261,7 @@ export const IntakeView: React.FC<IntakeViewProps> = ({
               }}
               onDragLeave={() => setIsDragging(false)}
               onDrop={handleDrop}
-              className={`relative z-10 min-h-[340px] flex-1 overflow-auto bg-[#271c14] transition ${
+              className={`glass-board relative z-10 min-h-[340px] flex-1 overflow-auto bg-[#0e131e]/72 backdrop-blur-[3px] transition ${
                 isDragging ? 'ring-2 ring-inset ring-[#cb922a]' : ''
               }`}
             >
