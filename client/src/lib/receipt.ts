@@ -30,23 +30,22 @@ function triggerDownload(content: string, filename: string, mimeType: string): v
   URL.revokeObjectURL(url);
 }
 
+function formatDateDDMMYYYY(iso: string): string {
+  const d = new Date(iso);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  return `${dd} / ${mm} / ${yyyy}`;
+}
+
 export function formatCertificateHtml(receipt: KnowledgeReceipt): string {
   const title = escapeHtml(receipt.filename || receipt.title);
   const lang = escapeHtml(receipt.language.toUpperCase());
-  const dateStr = escapeHtml(new Date(receipt.approvedAt).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  }));
-  const faultRows = receipt.faultsMastered
+  const dateStr = escapeHtml(formatDateDDMMYYYY(receipt.approvedAt));
+  const faultChips = receipt.faultsMastered
     .map(
-      (f, i) => `
-      <tr>
-        <td style="padding:10px 12px;border-bottom:1px solid rgba(128,78,48,0.22);font-weight:700;color:#804e30;">0${i + 1}</td>
-        <td style="padding:10px 12px;border-bottom:1px solid rgba(128,78,48,0.22);color:#271c14;font-weight:600;">${escapeHtml(f.title)}</td>
-        <td style="padding:10px 12px;border-bottom:1px solid rgba(128,78,48,0.22);color:#5c4738;">${escapeHtml(f.topic)}</td>
-        <td style="padding:10px 12px;border-bottom:1px solid rgba(128,78,48,0.22);text-align:right;font-family:monospace;color:#362b24;">L${f.lineStart}${f.lineEnd !== f.lineStart ? `–${f.lineEnd}` : ''} · ${f.questionCount} Qs</td>
-      </tr>`
+      (f) =>
+        `<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:#e6f4f1;border:1px solid #86d3be;color:#0f4c3a;font-size:12px;font-weight:700;">✓ ${escapeHtml(f.title)}</span>`
     )
     .join('');
 
@@ -54,104 +53,109 @@ export function formatCertificateHtml(receipt: KnowledgeReceipt): string {
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>ProofOfBug Certificate — ${title}</title>
+  <title>Proof of Bug — Code Checkup Certificate (${title})</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=Pinyon+Script&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Pinyon+Script&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 40px 24px;
-      background: #a99478;
-      color: #271c14;
-      font-family: 'Cormorant Garamond', Georgia, serif;
+      padding: 36px 20px;
+      background: #e9f3f8;
+      color: #0f2544;
+      font-family: 'Nunito', system-ui, sans-serif;
       display: flex;
       flex-direction: column;
       align-items: center;
       min-height: 100vh;
     }
     .cert {
-      width: 100%;
-      max-width: 820px;
-      background: linear-gradient(160deg, #f5ecdc 0%, #eadbc0 55%, #dfd0b2 100%);
-      border: 3px solid #804e30;
-      padding: 18px;
-      box-shadow: 0 24px 60px rgba(39, 28, 20, 0.38);
       position: relative;
-    }
-    .inner {
-      border: 1.5px solid #cb922a;
-      padding: 44px 48px;
+      width: 100%;
+      max-width: 880px;
+      background: linear-gradient(155deg, #ffffff 0%, #f1f9fd 55%, #eefaf4 100%);
+      border: 3px solid #2b82d9;
+      border-radius: 26px;
+      padding: 44px 48px 36px;
+      box-shadow: 0 24px 60px rgba(15, 37, 68, 0.16);
+      overflow: hidden;
       text-align: center;
     }
-    .brand {
-      font-family: 'Cinzel Decorative', Georgia, serif;
-      font-size: 14px;
-      letter-spacing: 0.26em;
-      color: #804e30;
-      text-transform: uppercase;
+    .wave-tl {
+      position: absolute; top: -48px; left: -56px; width: 280px; height: 180px;
+      background: linear-gradient(135deg, #0b7dda 0%, #27c08e 100%);
+      border-radius: 0 0 68% 32% / 0 0 85% 40%; opacity: 0.9;
     }
-    h1 {
-      font-family: 'Cinzel Decorative', Georgia, serif;
-      font-size: 32px;
-      color: #1a472a;
-      margin: 14px 0 6px;
-      letter-spacing: 0.04em;
+    .wave-tr {
+      position: absolute; top: -40px; right: -48px; width: 210px; height: 150px;
+      background: linear-gradient(225deg, #6fd14b 0%, #27c08e 65%, transparent 100%);
+      border-radius: 0 0 0 70%; opacity: 0.45;
     }
-    .subtitle {
-      font-style: italic;
-      font-size: 18px;
-      color: #5c4738;
-      margin: 0 0 26px;
+    .wave-br {
+      position: absolute; bottom: -56px; right: -56px; width: 260px; height: 170px;
+      background: linear-gradient(315deg, #0b7dda 0%, #27c08e 100%);
+      border-radius: 65% 0 0 0; opacity: 0.85;
     }
-    .file {
-      font-family: 'Zen Kaku Gothic New', sans-serif;
+    .content { position: relative; z-index: 2; }
+    .brand { font-size: 20px; font-weight: 900; color: #0f2544; letter-spacing: -0.02em; }
+    .brand-sub { font-size: 12px; font-weight: 700; color: #2b7bb9; letter-spacing: 0.1em; margin-top: 2px; }
+    .headline { font-size: 46px; font-weight: 900; color: #0d2140; margin: 16px 0 4px; letter-spacing: -0.02em; line-height: 1.05; }
+    .ribbon {
       display: inline-block;
-      padding: 8px 22px;
-      background: #362b24;
-      color: #f3e7d0;
-      font-size: 15px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      border-radius: 6px;
-      margin-bottom: 24px;
+      background: linear-gradient(90deg, #0b7dda 0%, #28a6c9 52%, #44c475 100%);
+      color: #fff;
+      font-size: 26px;
+      font-weight: 800;
+      font-style: italic;
+      padding: 6px 44px;
+      border-radius: 10px;
+      box-shadow: 0 8px 18px rgba(11, 125, 218, 0.28);
+      margin-bottom: 20px;
     }
+    .lead { font-size: 17px; color: #1f3454; max-width: 580px; margin: 0 auto 22px; line-height: 1.5; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 18px;
+      background: #fff7dc;
+      border: 2.5px dashed #f0b849;
+      border-radius: 22px;
+      padding: 16px 32px;
+      margin: 4px auto 18px;
+    }
+    .bug-badge {
+      width: 58px; height: 58px; border-radius: 999px;
+      border: 4px solid #dc3535; background: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 28px; position: relative;
+    }
+    .bug-badge::after {
+      content: ""; position: absolute; width: 46px; height: 4px;
+      background: #dc3535; transform: rotate(-42deg); border-radius: 2px;
+    }
+    .pill-title { font-size: 30px; font-weight: 900; color: #0f2544; line-height: 1.05; text-align: left; }
+    .pill-sub { font-size: 15px; font-style: italic; font-weight: 700; color: #3a4f6e; text-align: left; margin-top: 2px; }
     .stats {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 12px;
-      margin: 24px 0 28px;
-      border-top: 1px solid rgba(203,146,42,0.5);
-      border-bottom: 1px solid rgba(203,146,42,0.5);
-      padding: 16px 0;
-      font-family: 'Zen Kaku Gothic New', sans-serif;
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 14px;
+      margin: 14px auto 16px; font-size: 13px; font-weight: 800; color: #0d2140;
     }
-    .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em; color: #804e30; }
-    .stat-val { font-size: 22px; font-weight: 700; color: #271c14; margin-top: 4px; }
-    table { width: 100%; border-collapse: collapse; text-align: left; font-family: 'Zen Kaku Gothic New', sans-serif; font-size: 13px; margin-top: 12px; }
+    .stat { background: #e8f3fc; border: 1.5px solid #b8d9f5; border-radius: 999px; padding: 5px 14px; }
+    .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 12px auto 18px; max-width: 680px; }
+    .cheer { font-size: 19px; font-weight: 800; font-style: italic; color: #0d3a68; margin: 16px 0 22px; }
     .footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      margin-top: 38px;
-      padding-top: 18px;
-      border-top: 1px solid rgba(128,78,48,0.28);
+      display: flex; justify-content: space-between; align-items: flex-end;
+      padding-top: 16px; border-top: 2px solid rgba(43, 130, 217, 0.25);
       text-align: left;
     }
-    .sig { font-family: 'Pinyon Script', cursive; font-size: 32px; color: #1a472a; line-height: 1; }
-    .seal {
-      width: 68px; height: 68px; border-radius: 999px;
-      background: radial-gradient(circle at 35% 30%, #b83232, #8b1e1e 60%, #5a1010);
-      border: 2px solid #cb922a;
-      color: #f3e7d0; display: flex; align-items: center; justify-content: center;
-      font-family: 'Cinzel Decorative', Georgia, serif; font-size: 24px; font-weight: 700;
-      box-shadow: 0 6px 16px rgba(0,0,0,0.3);
-    }
+    .date-label { font-size: 11px; font-weight: 700; color: #4b617d; }
+    .date-val { font-size: 15px; font-weight: 900; color: #0d2140; margin-top: 2px; }
+    .sig { font-family: 'Pinyon Script', cursive; font-size: 34px; color: #0d2140; line-height: 0.9; text-align: right; }
+    .sig-sub { font-size: 12px; font-weight: 800; color: #3a4f6e; text-align: right; margin-top: 4px; }
     .actions { margin-top: 20px; }
     .btn {
-      font-family: 'Zen Kaku Gothic New', sans-serif;
-      background: #362b24; color: #f3e7d0; border: 1px solid #804e30;
-      padding: 10px 22px; font-size: 13px; font-weight: 700; border-radius: 6px; cursor: pointer;
+      font-family: 'Nunito', sans-serif;
+      background: #0b7dda; color: #fff; border: none;
+      padding: 11px 26px; font-size: 14px; font-weight: 800; border-radius: 999px; cursor: pointer;
     }
     @media print {
       body { background: #fff; padding: 0; }
@@ -162,26 +166,43 @@ export function formatCertificateHtml(receipt: KnowledgeReceipt): string {
 </head>
 <body>
   <div class="cert">
-    <div class="inner">
-      <div class="brand">ProofOfBug · Verified Understanding</div>
-      <h1>Certificate of Mastery</h1>
-      <p class="subtitle">This certifies that every fault identified below was diagnosed, reasoned through, and verified without shortcuts.</p>
-      <div class="file">${title} &nbsp;·&nbsp; ${lang}</div>
-      <div class="stats">
-        <div><div class="stat-label">Mastery Score</div><div class="stat-val">${receipt.masteryScore}/100</div></div>
-        <div><div class="stat-label">Faults Verified</div><div class="stat-val">${receipt.faultsMastered.length}</div></div>
-        <div><div class="stat-label">Questions</div><div class="stat-val">${receipt.totalQuestions}</div></div>
-        <div><div class="stat-label">Depth</div><div class="stat-val">${escapeHtml(receipt.highestDepthReached)}</div></div>
+    <div class="wave-tl"></div>
+    <div class="wave-tr"></div>
+    <div class="wave-br"></div>
+    <div class="content">
+      <div class="brand">Proof of Bug</div>
+      <div class="brand-sub">Diagnose · Reason · Master</div>
+      <div class="headline">Code Checkup</div>
+      <div class="ribbon">Certificate</div>
+      <p class="lead">
+        This is to certify that you have successfully completed the review for
+        <strong>${title}</strong> (${lang}) on <strong>Proof of Bug</strong>!
+      </p>
+      <div class="pill">
+        <div class="bug-badge">🐞</div>
+        <div>
+          <div class="pill-title">Proof of Bug</div>
+          <div class="pill-sub">You found it. You proved it!</div>
+        </div>
       </div>
-      <table>
-        <tbody>${faultRows}</tbody>
-      </table>
+      <div class="stats">
+        <span class="stat">Mastery: ${receipt.masteryScore}/100</span>
+        <span class="stat">Faults: ${receipt.faultsMastered.length}</span>
+        <span class="stat">Questions: ${receipt.totalQuestions}</span>
+        <span class="stat">Depth: ${escapeHtml(receipt.highestDepthReached)}</span>
+      </div>
+      <div class="chips">${faultChips}</div>
+      <div class="cheer">Keep debugging, keep learning!</div>
       <div class="footer">
         <div>
-          <div class="sig">ProofOfBug Reviewer</div>
-          <div style="font-size:12px;color:#5c4738;margin-top:4px;">Receipt #${escapeHtml(receipt.id)} &nbsp;·&nbsp; ${dateStr}</div>
+          <div class="date-label">Date of Completion</div>
+          <div class="date-val">${dateStr}</div>
         </div>
-        <div class="seal">P</div>
+        <div style="color:#0b7dda;font-size:20px;">★</div>
+        <div>
+          <div class="sig">Proof of Bug Team</div>
+          <div class="sig-sub">Receipt #${escapeHtml(receipt.id)}</div>
+        </div>
       </div>
     </div>
   </div>
@@ -201,7 +222,6 @@ export function downloadCertificate(receipt: KnowledgeReceipt): void {
   );
 }
 
-// Legacy alias kept for hook compatibility
 export function downloadKnowledgeReceipt(receipt: KnowledgeReceipt): void {
   downloadCertificate(receipt);
 }
