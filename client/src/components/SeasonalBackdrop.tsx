@@ -5,7 +5,7 @@ export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 
 /**
  * Editable month-to-season mapping (0 = Jan ... 11 = Dec).
- * Adjust these months anytime to change when each season's tree & falling particles appear.
+ * Controlled solely here — adjust anytime to change when each season appears.
  */
 export const SEASON_BY_MONTH: Record<number, Season> = {
   0: 'winter', // January
@@ -23,46 +23,46 @@ export const SEASON_BY_MONTH: Record<number, Season> = {
 };
 
 interface SeasonPalette {
-  label: string;
-  canopyColors: string[];
-  particleColors: string[];
-  trunkColor: string;
-  canopyOpacity: number;
-  particleShape: 'petal' | 'leaf' | 'frost';
+  name: string;
+  sky: [string, string, string];
+  hills: [string, string, string, string];
+  leaves: string[];
+  sun: string;
+  vein: string;
 }
 
 const SEASON_THEMES: Record<Season, SeasonPalette> = {
   spring: {
-    label: 'Spring',
-    canopyColors: ['#f3c5c0', '#e29d97', '#fae1dd'],
-    particleColors: ['#f7d0cc', '#e59e98', '#fff0ed'],
-    trunkColor: '#3a291f',
-    canopyOpacity: 0.85,
-    particleShape: 'petal',
+    name: 'Spring',
+    sky: ['#9fc9c6', '#f2d9bc', '#f4e3c7'],
+    hills: ['#a0b39b', '#7b9578', '#5b785d', '#435f47'],
+    leaves: ['#799d61', '#a5ba70', '#c7cf89', '#e9b6a3', '#f2cdc0', '#658653'],
+    sun: '#fff1c6',
+    vein: '#5b4230',
   },
   summer: {
-    label: 'Summer',
-    canopyColors: ['#5f7e4d', '#486339', '#7d9b67'],
-    particleColors: ['#668853', '#4f6d3f', '#89a870'],
-    trunkColor: '#36261c',
-    canopyOpacity: 0.88,
-    particleShape: 'leaf',
+    name: 'Summer',
+    sky: ['#78b3c3', '#c4dad0', '#e8e2bc'],
+    hills: ['#8ea995', '#6b8c72', '#4e7356', '#33523b'],
+    leaves: ['#426d3d', '#608b47', '#78a653', '#93b860', '#365e39', '#b3c775'],
+    sun: '#fff1c3',
+    vein: '#2d4528',
   },
   autumn: {
-    label: 'Autumn',
-    canopyColors: ['#9e462a', '#cb922a', '#b8622e'],
-    particleColors: ['#804e30', '#cb922a', '#b55628', '#dfa84a'],
-    trunkColor: '#2e1f16',
-    canopyOpacity: 0.86,
-    particleShape: 'leaf',
+    name: 'Autumn',
+    sky: ['#d29f77', '#ecc38f', '#f4d9a7'],
+    hills: ['#b89171', '#9a7251', '#785c3f', '#51442c'],
+    leaves: ['#a34523', '#c3612a', '#db8530', '#e6a341', '#efbc5f', '#8f4426'],
+    sun: '#fff0b8',
+    vein: '#5e3519',
   },
   winter: {
-    label: 'Winter',
-    canopyColors: ['#f3ece1', '#e0d6c6', '#cb922a'],
-    particleColors: ['#fbf7f0', '#e9e0d2', '#d7c9b4'],
-    trunkColor: '#2d2018',
-    canopyOpacity: 0.58,
-    particleShape: 'frost',
+    name: 'Winter',
+    sky: ['#96aebf', '#c7d3d8', '#e5dfd6'],
+    hills: ['#a4b4be', '#869cab', '#6a8290', '#4d6572'],
+    leaves: ['#a88163', '#b89878', '#c8b298', '#826a57', '#e6dfd5', '#d2b99b'],
+    sun: '#fff4dc',
+    vein: '#4a3b2f',
   },
 };
 
@@ -70,12 +70,135 @@ export function getCurrentSeason(monthIndex: number = new Date().getMonth()): Se
   return SEASON_BY_MONTH[monthIndex] ?? 'autumn';
 }
 
-interface FallingParticle {
+function seededRng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+interface BranchSeg {
+  d: string;
+  width: number;
+  highlight: boolean;
+}
+
+interface LeafInstance {
+  x: number;
+  y: number;
+  rot: number;
+  scale: number;
+  color: string;
+}
+
+interface GrassTuft {
+  x: number;
+  y: number;
+  scale: number;
+  color: string;
+  isBlade: boolean;
+}
+
+function buildTreeScene(season: Season) {
+  const s = SEASON_THEMES[season];
+  const r = seededRng(8241);
+
+  const tips: Array<[number, number]> = [];
+  const branches: BranchSeg[] = [];
+
+  function growBranch(x: number, y: number, angle: number, len: number, width: number, depth: number) {
+    const bend = (r() - 0.5) * 0.34;
+    const ex = x + Math.cos(angle + bend) * len;
+    const ey = y + Math.sin(angle + bend) * len;
+    const cx = x + Math.cos(angle) * len * 0.58;
+    const cy = y + Math.sin(angle) * len * 0.58;
+    branches.push({
+      d: `M${x.toFixed(1)} ${y.toFixed(1)} Q${cx.toFixed(1)} ${cy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`,
+      width,
+      highlight: width > 3.2,
+    });
+    if (depth > 0) {
+      growBranch(ex, ey, angle - 0.46 - r() * 0.22, len * (0.68 + r() * 0.11), width * 0.62, depth - 1);
+      growBranch(ex, ey, angle + 0.42 + r() * 0.24, len * (0.66 + r() * 0.12), width * 0.62, depth - 1);
+      if (depth > 1) {
+        growBranch(
+          x + (ex - x) * 0.58,
+          y + (ey - y) * 0.58,
+          angle + (r() > 0.5 ? 1 : -1) * 0.85,
+          len * 0.58,
+          width * 0.45,
+          depth - 1
+        );
+      }
+    } else {
+      tips.push([ex, ey]);
+    }
+  }
+
+  // Primary structural boughs radiating from hand-shaped trunk
+  growBranch(935, 345, -2.42, 92, 22, 3);
+  growBranch(938, 322, -0.74, 100, 21, 3);
+  growBranch(934, 304, -1.65, 104, 20, 3);
+  growBranch(914, 356, -2.92, 80, 15, 2);
+  growBranch(956, 364, -0.36, 76, 14, 2);
+
+  // Overlapping individual leaves clustered organically around every branch tip
+  const canopyLeaves: LeafInstance[] = [];
+  const sortedTips = tips.slice().sort((a, b) => a[1] - b[1]);
+  const perTipMin = season === 'winter' ? 9 : 16;
+  const perTipVar = season === 'winter' ? 8 : 14;
+  for (const [x, y] of sortedTips) {
+    const count = perTipMin + Math.floor(r() * perTipVar);
+    for (let k = 0; k < count; k++) {
+      const a = r() * Math.PI * 2;
+      const rad = Math.sqrt(r());
+      canopyLeaves.push({
+        x: x + Math.cos(a) * rad * 38,
+        y: y + Math.sin(a) * rad * 26,
+        rot: r() * 360,
+        scale: 0.65 + r() * 0.72,
+        color: s.leaves[Math.floor(r() * s.leaves.length)],
+      });
+    }
+  }
+
+  // Fallen leaves resting around the root base
+  const groundLeaves: LeafInstance[] = [];
+  for (let i = 0; i < 120; i++) {
+    groundLeaves.push({
+      x: 720 + r() * 440,
+      y: 492 + r() * 40,
+      rot: r() * 70 - 35,
+      scale: 0.42 + r() * 0.48,
+      color: s.leaves[Math.floor(r() * s.leaves.length)],
+    });
+  }
+
+  // Grass tufts & subtle ground grain
+  const grasses: GrassTuft[] = [];
+  for (let i = 0; i < 240; i++) {
+    const x = r() * 1280;
+    const y = 478 + r() * 102;
+    if (y < 502 - 22 * Math.sin(x / 155)) continue;
+    grasses.push({
+      x,
+      y,
+      scale: 0.4 + r() * 0.6,
+      color: r() > 0.5 ? s.hills[1] : '#e4c68b',
+      isBlade: i % 3 === 0,
+    });
+  }
+
+  return { branches, canopyLeaves, groundLeaves, grasses };
+}
+
+interface DriftingLeaf {
   x: number;
   y: number;
   size: number;
-  speedY: number;
-  driftX: number;
+  vy: number;
+  vx: number;
   swayAmp: number;
   swayFreq: number;
   angle: number;
@@ -86,16 +209,16 @@ interface FallingParticle {
 }
 
 export interface SeasonalBackdropProps {
-  /** Optional explicit override; defaults to current calendar month via SEASON_BY_MONTH */
   seasonOverride?: Season;
 }
 
 export const SeasonalBackdrop: React.FC<SeasonalBackdropProps> = ({ seasonOverride }) => {
   const season = useMemo(() => seasonOverride ?? getCurrentSeason(), [seasonOverride]);
   const theme = SEASON_THEMES[season];
+  const scene = useMemo(() => buildTreeScene(season), [season]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  // Smooth falling leaves / blossoms / frost particles
+  // Silky 60fps falling veined leaves drifting from the canopy
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -120,19 +243,18 @@ export const SeasonalBackdrop: React.FC<SeasonalBackdropProps> = ({ seasonOverri
     resize();
     window.addEventListener('resize', resize);
 
-    const count = season === 'winter' ? 42 : 30;
-    const particles: FallingParticle[] = Array.from({ length: count }, (_, i) => ({
-      x: Math.random() * width,
+    const leaves: DriftingLeaf[] = Array.from({ length: 34 }, (_, i) => ({
+      x: width * (0.35 + Math.random() * 0.72),
       y: Math.random() * height,
-      size: season === 'winter' ? 3.2 + Math.random() * 4.2 : 8 + Math.random() * 8,
-      speedY: season === 'winter' ? 0.48 + Math.random() * 0.7 : 0.55 + Math.random() * 0.75,
-      driftX: -0.35 + Math.random() * 0.55,
-      swayAmp: 0.6 + Math.random() * 1.1,
-      swayFreq: 0.009 + Math.random() * 0.013,
+      size: 7.5 + Math.random() * 9.5,
+      vy: 0.45 + Math.random() * 0.72,
+      vx: -0.55 - Math.random() * 0.55,
+      swayAmp: 0.55 + Math.random() * 0.95,
+      swayFreq: 0.01 + Math.random() * 0.014,
       angle: Math.random() * Math.PI * 2,
       spin: (Math.random() - 0.5) * 0.032,
-      alpha: season === 'winter' ? 0.55 + Math.random() * 0.35 : 0.52 + Math.random() * 0.36,
-      color: theme.particleColors[i % theme.particleColors.length],
+      alpha: 0.58 + Math.random() * 0.34,
+      color: theme.leaves[i % theme.leaves.length],
       phase: Math.random() * Math.PI * 2,
     }));
 
@@ -141,42 +263,38 @@ export const SeasonalBackdrop: React.FC<SeasonalBackdropProps> = ({ seasonOverri
       tick += 1;
       ctx.clearRect(0, 0, width, height);
 
-      for (const p of particles) {
-        p.y += p.speedY;
-        p.x += p.driftX + Math.sin(tick * p.swayFreq + p.phase) * p.swayAmp * 0.75;
-        p.angle += p.spin;
+      for (const l of leaves) {
+        l.y += l.vy;
+        l.x += l.vx + Math.sin(tick * l.swayFreq + l.phase) * l.swayAmp;
+        l.angle += l.spin;
 
-        if (p.y > height + 24) {
-          p.y = -20;
-          p.x = Math.random() * (width + 60);
+        if (l.y > height + 30 || l.x < -36) {
+          l.y = -18 - Math.random() * 40;
+          l.x = width * (0.42 + Math.random() * 0.68);
         }
-        if (p.x < -30) p.x = width + 24;
-        if (p.x > width + 30) p.x = -24;
 
         ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.angle);
-        ctx.globalAlpha = p.alpha;
-        ctx.fillStyle = p.color;
+        ctx.translate(l.x, l.y);
+        ctx.rotate(l.angle);
+        ctx.globalAlpha = l.alpha;
 
-        if (theme.particleShape === 'frost') {
-          // Soft visible winter frost flake / petal
-          ctx.shadowColor = 'rgba(39, 28, 20, 0.22)';
-          ctx.shadowBlur = 4;
-          ctx.beginPath();
-          ctx.arc(0, 0, p.size, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (theme.particleShape === 'petal') {
-          ctx.beginPath();
-          ctx.ellipse(0, 0, p.size * 0.75, p.size * 0.45, 0, 0, Math.PI * 2);
-          ctx.fill();
-        } else {
-          ctx.beginPath();
-          ctx.moveTo(-p.size, 0);
-          ctx.quadraticCurveTo(0, -p.size * 0.65, p.size, 0);
-          ctx.quadraticCurveTo(0, p.size * 0.65, -p.size, 0);
-          ctx.fill();
-        }
+        // Organic pointed leaf blade matching the canopy tree
+        ctx.fillStyle = l.color;
+        ctx.beginPath();
+        ctx.moveTo(-l.size, 0);
+        ctx.bezierCurveTo(-l.size * 0.55, -l.size * 0.68, l.size * 0.45, -l.size * 0.78, l.size * 1.1, -l.size * 0.22);
+        ctx.bezierCurveTo(l.size * 0.65, l.size * 0.45, -l.size * 0.22, l.size * 0.78, -l.size, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        // Delicate central vein
+        ctx.strokeStyle = theme.vein;
+        ctx.lineWidth = 0.85;
+        ctx.globalAlpha = l.alpha * 0.55;
+        ctx.beginPath();
+        ctx.moveTo(-l.size * 0.9, l.size * 0.08);
+        ctx.quadraticCurveTo(0, -l.size * 0.1, l.size * 0.88, -l.size * 0.2);
+        ctx.stroke();
 
         ctx.restore();
       }
@@ -185,7 +303,6 @@ export const SeasonalBackdrop: React.FC<SeasonalBackdropProps> = ({ seasonOverri
     };
 
     raf = requestAnimationFrame(draw);
-
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
@@ -194,85 +311,188 @@ export const SeasonalBackdrop: React.FC<SeasonalBackdropProps> = ({ seasonOverri
 
   return (
     <div className="pointer-events-none fixed inset-0 z-[1] overflow-hidden" aria-hidden="true">
-      {/* Visible Botanical Seasonal Tree anchored gracefully on the right side */}
+      {/* Illustrated Procedural Seasonal Landscape & Realistic Branching Canopy Tree */}
       <svg
-        viewBox="0 0 620 780"
-        className="absolute -bottom-6 -right-8 h-[90vh] w-auto opacity-[0.68] select-none sm:right-0"
-        fill="none"
+        viewBox="0 0 1280 600"
+        preserveAspectRatio="xMaxYMax slice"
+        className="h-full w-full select-none opacity-[0.82]"
+        aria-label={`Illustrated ${theme.name.toLowerCase()} canopy landscape`}
       >
-        {/* Main sculpted trunk & organic branches */}
-        <path
-          d="M 480 780 C 464 620 448 505 424 390 C 402 285 376 218 332 142"
-          stroke={theme.trunkColor}
-          strokeWidth="26"
-          strokeLinecap="round"
-        />
-        <path
-          d="M 424 390 C 350 338 286 312 195 298"
-          stroke={theme.trunkColor}
-          strokeWidth="14"
-          strokeLinecap="round"
-        />
-        <path
-          d="M 388 280 C 308 228 242 204 162 198"
-          stroke={theme.trunkColor}
-          strokeWidth="10"
-          strokeLinecap="round"
-        />
-        <path
-          d="M 412 318 C 472 262 528 230 595 214"
-          stroke={theme.trunkColor}
-          strokeWidth="10"
-          strokeLinecap="round"
-        />
-        <path
-          d="M 346 172 C 404 118 462 92 540 84"
-          stroke={theme.trunkColor}
-          strokeWidth="8"
-          strokeLinecap="round"
-        />
-        <path
-          d="M 332 142 C 280 105 240 88 182 84"
-          stroke={theme.trunkColor}
-          strokeWidth="7"
-          strokeLinecap="round"
-        />
-        {/* Delicate secondary twigs */}
-        <path d="M 278 312 L 242 272" stroke={theme.trunkColor} strokeWidth="5" strokeLinecap="round" />
-        <path d="M 235 206 L 204 162" stroke={theme.trunkColor} strokeWidth="4.5" strokeLinecap="round" />
-        <path d="M 498 246 L 522 196" stroke={theme.trunkColor} strokeWidth="4.5" strokeLinecap="round" />
-        <path d="M 454 112 L 484 72" stroke={theme.trunkColor} strokeWidth="4" strokeLinecap="round" />
+        <defs>
+          <linearGradient id="canopy-sky" x2="0" y2="1">
+            <stop offset="0%" stopColor={theme.sky[0]} />
+            <stop offset="58%" stopColor={theme.sky[1]} />
+            <stop offset="100%" stopColor={theme.sky[2]} />
+          </linearGradient>
+          <radialGradient id="canopy-sun-glow">
+            <stop offset="0%" stopColor={theme.sun} stopOpacity="0.85" />
+            <stop offset="100%" stopColor={theme.sun} stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id="canopy-bark" x1="0" x2="1" y1="0" y2="0.15">
+            <stop offset="0%" stopColor="#423225" />
+            <stop offset="42%" stopColor="#7b5239" />
+            <stop offset="72%" stopColor="#563923" />
+            <stop offset="100%" stopColor="#352b20" />
+          </linearGradient>
+          <pattern id="canopy-grain" width="7" height="7" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="2" r="0.6" fill="#45372a" opacity="0.16" />
+            <circle cx="5" cy="5" r="0.55" fill="#fff7e0" opacity="0.32" />
+          </pattern>
+          <path id="canopy-leaf" d="M-9 0 C-5 -6 4 -7 10 -2 C6 4 -2 7 -9 0Z" />
+          <path
+            id="canopy-grass"
+            d="M0 0q-2 -7 -5 -10M0 0q1 -8 4 -12M0 0q4 -5 8 -6"
+            fill="none"
+            strokeLinecap="round"
+          />
+        </defs>
 
-        {/* Layered Seasonal Canopy (clearly visible in every season including winter snow tufts) */}
-        <g opacity={theme.canopyOpacity}>
-          <circle cx="195" cy="288" r="52" fill={theme.canopyColors[0]} />
-          <circle cx="258" cy="300" r="42" fill={theme.canopyColors[1]} />
-          <circle cx="164" cy="190" r="58" fill={theme.canopyColors[1]} />
-          <circle cx="232" cy="170" r="48" fill={theme.canopyColors[0]} />
-          <circle cx="316" cy="126" r="68" fill={theme.canopyColors[0]} />
-          <circle cx="408" cy="116" r="58" fill={theme.canopyColors[1]} />
-          <circle cx="516" cy="96" r="54" fill={theme.canopyColors[0]} />
-          <circle cx="552" cy="208" r="60" fill={theme.canopyColors[1]} />
-          <circle cx="472" cy="238" r="46" fill={theme.canopyColors[0]} />
-          <circle cx="186" cy="82" r="40" fill={theme.canopyColors[0]} />
+        {/* Seasonal Sky & Sun */}
+        <rect width="1280" height="600" fill="url(#canopy-sky)" />
+        <circle cx="1058" cy="134" r="180" fill="url(#canopy-sun-glow)" />
+        <circle cx="1058" cy="134" r="54" fill={theme.sun} opacity="0.88" />
+
+        {/* High thin clouds */}
+        <g fill="none" stroke={theme.sky[2]} strokeLinecap="round" opacity="0.58">
+          <path d="M40 78q95 -14 176 0t160 -2" strokeWidth="3.2" />
+          <path d="M240 112q90 -10 170 -2" strokeWidth="2.2" />
+          <path d="M510 66q60 -9 130 -3" strokeWidth="2" />
+          <path d="M1110 62q78 -8 152 -3" strokeWidth="3" />
         </g>
 
-        {/* Subtle warm gold accent on winter twigs (matches kintsugi palette) */}
-        {season === 'winter' && (
-          <g opacity="0.65">
-            <path d="M 195 298 Q 225 292 252 298" stroke="#f6f1e8" strokeWidth="4" strokeLinecap="round" />
-            <path d="M 165 198 Q 202 192 238 198" stroke="#f6f1e8" strokeWidth="4" strokeLinecap="round" />
-            <path d="M 412 126 Q 456 108 504 94" stroke="#f6f1e8" strokeWidth="3.5" strokeLinecap="round" />
-          </g>
+        {/* Distant birds */}
+        <g fill="none" stroke="#5c4d3e" strokeWidth="1.6" strokeLinecap="round" opacity="0.65">
+          <path d="M535 142q8 -3 14 3q4 -8 12 -9" />
+          <path d="M578 124q6 -2 10 2q3 -5 9 -6" />
+        </g>
+
+        {/* Layered Rolling Hills */}
+        <path
+          d="M0 362 Q120 296 250 330 T500 314 Q620 264 748 322 T1000 308 Q1150 260 1280 318 L1280 600H0Z"
+          fill={theme.hills[0]}
+        />
+        <path
+          d="M0 392 Q120 350 260 370 T500 354 Q635 305 785 360 T1035 348 Q1165 308 1280 340 V600H0Z"
+          fill={theme.hills[1]}
+        />
+        <path
+          d="M0 426 Q135 376 280 408 T555 390 Q685 348 815 396 T1080 378 Q1185 354 1280 384 V600H0Z"
+          fill={theme.hills[2]}
+        />
+        <path
+          d="M0 462 Q185 415 365 446 T680 432 Q810 392 980 432 T1280 416 V600H0Z"
+          fill={theme.hills[3]}
+        />
+
+        {/* Delicate engraved contour lines in distant hills */}
+        <g fill="none" stroke={theme.sky[2]} opacity="0.24" strokeWidth="1">
+          {[0, 1, 2, 3, 4, 5].map((j) => {
+            const y = 382 + j * 9;
+            return (
+              <path
+                key={j}
+                d={`M0 ${y} Q130 ${y - 34} 260 ${y - 14} T520 ${y - 28} Q660 ${y - 54} 810 ${y - 18} T1080 ${y - 26} Q1180 ${y - 42} 1280 ${y - 20}`}
+              />
+            );
+          })}
+        </g>
+
+        {/* Ground grass & texture */}
+        {scene.grasses.map((g, i) =>
+          g.isBlade ? (
+            <use
+              key={i}
+              href="#canopy-grass"
+              transform={`translate(${g.x.toFixed(1)} ${g.y.toFixed(1)}) scale(${g.scale.toFixed(2)})`}
+              stroke={g.color}
+              opacity="0.52"
+              strokeWidth="1.2"
+            />
+          ) : (
+            <ellipse
+              key={i}
+              cx={g.x}
+              cy={g.y}
+              rx={1.8 * g.scale}
+              ry="0.8"
+              fill={g.color}
+              opacity="0.45"
+            />
+          )
         )}
+
+        {/* Tree ground shadow */}
+        <ellipse cx="948" cy="512" rx="158" ry="20" fill="#2a2219" opacity="0.28" />
+
+        {/* Hand-shaped bark trunk & root flare */}
+        <path
+          d="M866 516 Q902 502 906 462 Q912 414 900 376 Q894 350 874 328 Q910 344 926 368 Q930 338 920 302 L938 286 Q952 322 950 348 Q974 324 998 310 Q976 346 964 380 Q954 416 964 464 Q970 494 1012 510 Q984 506 972 504 L990 520 Q956 512 942 506 Q930 516 904 522 L916 504 Q890 516 866 516Z"
+          fill="url(#canopy-bark)"
+        />
+        {/* Vertical bark grain highlights */}
+        <g fill="none" stroke="#b17b4c" opacity="0.52" strokeLinecap="round">
+          <path d="M922 496 Q930 452 920 412 T912 364" strokeWidth="2.8" />
+          <path d="M942 502 Q936 464 942 426 T938 362" strokeWidth="2.2" />
+          <path d="M956 492 Q946 456 952 416" strokeWidth="1.6" />
+          <path d="M910 482 Q918 446 908 412" strokeWidth="1.6" />
+        </g>
+
+        {/* Procedural Recursive Branches */}
+        {scene.branches.map((b, i) => (
+          <g key={i}>
+            <path d={b.d} fill="none" stroke="#493426" strokeWidth={b.width} strokeLinecap="round" />
+            {b.highlight && (
+              <path
+                d={b.d}
+                fill="none"
+                stroke="#8f603f"
+                strokeWidth={b.width * 0.34}
+                opacity="0.72"
+                strokeLinecap="round"
+              />
+            )}
+          </g>
+        ))}
+
+        {/* Overlapping Individual Seasonal Leaf Clusters */}
+        {scene.canopyLeaves.map((l, i) => (
+          <use
+            key={i}
+            href="#canopy-leaf"
+            fill={l.color}
+            transform={`translate(${l.x.toFixed(1)} ${l.y.toFixed(1)}) rotate(${l.rot.toFixed(0)}) scale(${l.scale.toFixed(2)})`}
+          />
+        ))}
+
+        {/* Fallen Leaves resting along the base of the tree */}
+        {scene.groundLeaves.map((l, i) => (
+          <use
+            key={i}
+            href="#canopy-leaf"
+            fill={l.color}
+            transform={`translate(${l.x.toFixed(1)} ${l.y.toFixed(1)}) rotate(${l.rot.toFixed(0)}) scale(${l.scale.toFixed(2)})`}
+          />
+        ))}
+
+        {/* Subtle warm paper grain */}
+        <rect width="1280" height="600" fill="url(#canopy-grain)" opacity="0.32" />
       </svg>
 
-      {/* Slow sliding transparent mirror sheen sweeping diagonally across the plaster wall */}
+      {/* Soft translucent left wash so headline & Froggy stay effortlessly readable */}
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'linear-gradient(96deg, rgba(169,148,120,0.72) 0%, rgba(169,148,120,0.42) 38%, rgba(169,148,120,0.06) 72%, rgba(169,148,120,0) 100%)',
+        }}
+      />
+
+      {/* Slow sliding transparent mirror sheen gliding diagonally across the scene */}
       <motion.div
         className="absolute -inset-y-24 w-[28vw] min-w-[240px] max-w-[420px] -skew-x-12"
         style={{
           background:
-            'linear-gradient(90deg, transparent 0%, rgba(255,250,240,0.08) 32%, rgba(255,252,245,0.28) 50%, rgba(255,250,240,0.08) 68%, transparent 100%)',
+            'linear-gradient(90deg, transparent 0%, rgba(255,250,240,0.08) 32%, rgba(255,252,245,0.26) 50%, rgba(255,250,240,0.08) 68%, transparent 100%)',
           backdropFilter: 'blur(2.5px)',
           WebkitBackdropFilter: 'blur(2.5px)',
         }}
@@ -286,7 +506,7 @@ export const SeasonalBackdrop: React.FC<SeasonalBackdropProps> = ({ seasonOverri
         }}
       />
 
-      {/* Falling seasonal leaves / petals / snow particles */}
+      {/* Drifting veined seasonal leaves falling from the canopy */}
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
     </div>
   );
