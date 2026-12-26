@@ -60,6 +60,19 @@ app.use(express.json({ limit: '1mb' }));
 // Support navigator.sendBeacon text/plain payloads on cleanup
 app.use(express.text({ type: 'text/plain', limit: '64kb' }));
 
+let dbInitPromise: Promise<void> | null = null;
+function ensureDbInit(): Promise<void> {
+  if (!dbInitPromise) {
+    dbInitPromise = dbStore.init();
+  }
+  return dbInitPromise;
+}
+
+// Lazily initialize storage before handling API routes (serverless safe)
+app.use('/api', (_req: Request, _res: Response, next: NextFunction) => {
+  ensureDbInit().then(() => next()).catch(next);
+});
+
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
@@ -718,9 +731,9 @@ app.post(
   })
 );
 
-// Serve built frontend static files when present (single-server deploy)
+// Serve built frontend static files when present (single-server deploy outside Vercel)
 const clientDist = path.resolve(__dirname, '..', '..', 'client', 'dist');
-if (fs.existsSync(clientDist)) {
+if (!process.env.VERCEL && fs.existsSync(clientDist)) {
   app.use(express.static(clientDist));
   app.get(/^\/(?!api\/).*/, (_req: Request, res: Response) => {
     res.sendFile(path.join(clientDist, 'index.html'));
@@ -737,7 +750,7 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
 });
 
 async function start() {
-  await dbStore.init();
+  await ensureDbInit();
   app.listen(PORT, () => {
     console.log(
       `ProofOfBug listening on http://localhost:${PORT} [storage: ${dbStore.driver}, ai: ${isAiReady() ? GEMINI_MODEL : 'heuristic'}]`
@@ -745,7 +758,11 @@ async function start() {
   });
 }
 
-start().catch((err) => {
-  console.error('[server] Failed to start:', err);
-  process.exit(1);
-});
+if (!process.env.VERCEL) {
+  start().catch((err) => {
+    console.error('[server] Failed to start:', err);
+    process.exit(1);
+  });
+}
+
+export default app;

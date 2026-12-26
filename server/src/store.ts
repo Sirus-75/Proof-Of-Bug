@@ -4,7 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { StorageDriver, StoredSessionRecord } from './types.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DEFAULT_DATA_DIR = path.resolve(__dirname, '..', 'data', 'sessions');
+const DEFAULT_DATA_DIR = process.env.VERCEL
+  ? path.join('/tmp', 'proofofbug', 'sessions')
+  : path.resolve(__dirname, '..', 'data', 'sessions');
 
 export class DatabaseStore {
   public readonly driver: StorageDriver;
@@ -31,7 +33,9 @@ export class DatabaseStore {
     if (this.driver === 'json') {
       await fs.mkdir(this.dataDir, { recursive: true });
     }
-    this.startSweeper();
+    if (!process.env.VERCEL) {
+      this.startSweeper();
+    }
   }
 
   private getSessionPath(id: string): string {
