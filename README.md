@@ -55,7 +55,7 @@ flowchart LR
 4. **Adaptive Interrogation** — No fixed question count. Depth escalates step-by-step (`Foundational` → `Intermediate` → `Advanced`) as you prove understanding; weak answers trigger targeted follow-ups and live execution traces.
 5. **Code-Choice Verification** — Pick the safe fix snippet from plausible wrong alternatives. Answer keys stay strictly server-side; picking a wrong option routes you back into indirect questioning.
 6. **Multi-Fault Progression** — Repeats until **every fault** in the submission is mastered.
-7. **Knowledge Receipt & Auto-Cleanup** — Downloads a verifiable **Merge Approved** receipt (Markdown/JSON) and immediately deletes ephemeral session data from disk or Supabase.
+7. **Certificate of Mastery & Auto-Cleanup** — Downloads a printable **Certificate of Mastery** and immediately deletes ephemeral session data from disk or Supabase.
 
 ---
 
@@ -83,35 +83,6 @@ flowchart LR
 | **I. Arrival** | Opening Invitation | Dark-academia tactile **Acceptance Letter** with crimson wax seal, mouse-tracking 3D tilt, customizable recipient, hinged unfold, and golden spark burst. |
 | **II. Threshold** | Front Landing Page | Serene **Wabi-Sabi** layout featuring the interactive **Particle Agent** bust (`idle`, `review`, `thinking`, `done`). |
 | **III. Studio** | Main Review Workspace | **Surrealist** floating glass workspace with live **3D `FrogMascot`** reacting in real time to AI thinking, tracing, error, and approval states. |
-
----
-
-## ⚙️ Agentic AI Architecture
-
-Proof of Bug separates **reasoning** from **enforcement** — the LLM is the conversational planner, while a deterministic backend controls state transitions and answer secrets.
-
-```mermaid
-flowchart TB
-    subgraph L1["Layer 1 · AI Orchestrator (@google/genai)"]
-        A1["gemini-3.8-flash Structured Decisions"]
-        A2["Auto Language Detection & Fault Extraction"]
-    end
-
-    subgraph L2["Layer 2 · Deterministic Backend (Node.js + Express)"]
-        B1["Adaptive Questioning & Escalation Engine"]
-        B2["Server-Side Code-Choice Secret Verification"]
-        B3["Ephemeral Store (JSON files | Supabase)"]
-    end
-
-    subgraph L3["Layer 3 · Browser Execution & UI (React + Vite)"]
-        C1["CodeMirror 6 Highlighted Review Workspace"]
-        C2["Pyodide (Python) & Web Worker (JS/TS) Tracers"]
-        C3["Particle Agent · 3D FrogMascot · Trace Drawer"]
-    end
-
-    L3 <-->|REST + sendBeacon Cleanup| L2
-    L2 <-->|Strict Zod JSON Contract| L1
-```
 
 ---
 
@@ -187,45 +158,6 @@ npm run start:server
 ```
 
 Express automatically serves `client/dist` and handles SPA routing on `http://localhost:3001`.
-
----
-
-## 🗄️ Optional Supabase Setup
-
-1. Run [`server/supabase-schema.sql`](server/supabase-schema.sql) in your **Supabase SQL Editor**.
-2. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `server/.env`.
-3. Restart the server — `GET /api/health` will report `"storageDriver": "supabase"`.
-
-<details>
-<summary><b>🔑 Environment Variables</b></summary>
-
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `GEMINI_API_KEY` | *(empty)* | Enables `gemini-3.8-flash` via `@google/genai` |
-| `PORT` | `3001` | HTTP server port |
-| `CLIENT_ORIGIN` | `http://localhost:5173` | Allowed CORS origins (comma-separated) |
-| `SUPABASE_URL` | *(empty)* | Optional Supabase project URL |
-| `SUPABASE_SERVICE_ROLE_KEY` | *(empty)* | Optional server-side Supabase `service_role` key |
-| `SESSION_TTL_MINUTES` | `30` | Automatic cleanup TTL for abandoned sessions |
-| `VITE_API_BASE_URL` | *(empty)* | Client env only if frontend & backend are deployed separately |
-
-</details>
-
-<details>
-<summary><b>📡 API Reference</b></summary>
-
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| `GET` | `/api/health` | `{ ok, model, storageDriver, aiReady }` |
-| `POST` | `/api/sessions/analyze` | Auto-detect language, inspect code, and extract all faults |
-| `POST` | `/api/sessions/:id/mastery` | Submit mastery ratings for faulty topics & begin Fault 1 |
-| `POST` | `/api/sessions/:id/message` | Adaptive Socratic questioning turn (or runtime `toolResult`) |
-| `POST` | `/api/sessions/:id/code-choice` | Verify selected fix snippet (server-side secret check) |
-| `POST` | `/api/sessions/:id/hint` | Progressive hint (`concept` → `line` → `clue`) |
-| `DELETE` | `/api/sessions/:id` | Delete ephemeral session record immediately |
-| `POST` | `/api/sessions/:id/cleanup` | `sendBeacon`-compatible cleanup endpoint |
-
-</details>
 
 ---
 
