@@ -300,7 +300,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenApp }) => {
               </div>
             </div>
 
-            {/* Mirrored iridescent silver-glass seam inlaid across the figure */}
+            {/* Realistic clear fractured-glass crack overlay (thin refractive bevels, no colored glow) */}
             <svg
               viewBox="0 0 800 800"
               preserveAspectRatio="none"
@@ -308,72 +308,56 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenApp }) => {
               aria-hidden="true"
             >
               <defs>
-                <linearGradient id="ws-mirror-seam" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#d8e6f0" stopOpacity="0.88" />
-                  <stop offset="28%" stopColor="#ffffff" stopOpacity="0.96" />
-                  <stop offset="52%" stopColor="#89aec6" stopOpacity="0.9" />
-                  <stop offset="76%" stopColor="#e8f3f8" stopOpacity="0.95" />
-                  <stop offset="100%" stopColor="#6f90a8" stopOpacity="0.85" />
+                <linearGradient id="ws-clear-glass" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stopColor="rgba(255,255,255,0.68)" />
+                  <stop offset="35%" stopColor="rgba(255,255,255,0.32)" />
+                  <stop offset="68%" stopColor="rgba(255,255,255,0.72)" />
+                  <stop offset="100%" stopColor="rgba(255,255,255,0.28)" />
                 </linearGradient>
-                <filter id="ws-mirror-glow" x="-30%" y="-30%" width="160%" height="160%">
-                  <feGaussianBlur stdDeviation="2.6" result="blur" />
-                  <feMerge>
-                    <feMergeNode in="blur" />
-                    <feMergeNode in="SourceGraphic" />
-                  </feMerge>
-                </filter>
+                <linearGradient id="ws-shard-glint" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="rgba(255,255,255,0.14)" />
+                  <stop offset="48%" stopColor="rgba(255,255,255,0.02)" />
+                  <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+                </linearGradient>
               </defs>
 
-              {/* Soft shadow channel for carved-glass depth */}
+              {/* Subtle glassy pane glint on one side of the fracture */}
+              <path
+                d="M 520 0 L 504 118 L 538 242 L 496 368 L 526 510 L 478 642 L 505 800 L 800 800 L 800 0 Z"
+                fill="url(#ws-shard-glint)"
+              />
+
+              {/* Dark internal refraction edge (glass thickness) */}
               <path
                 d="M 520 0 L 504 118 L 538 242 L 496 368 L 526 510 L 478 642 L 505 800"
                 fill="none"
-                stroke="#18222c"
-                strokeWidth="7.5"
+                stroke="rgba(12, 10, 8, 0.42)"
+                strokeWidth="2.4"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                opacity="0.48"
               />
-              {/* Main mirrored silver-glass seam */}
+              {/* Crisp offset white glass reflection edge */}
               <path
-                d="M 520 0 L 504 118 L 538 242 L 496 368 L 526 510 L 478 642 L 505 800"
+                d="M 522 0 L 506 118 L 540 242 L 498 368 L 528 510 L 480 642 L 507 800"
                 fill="none"
-                stroke="url(#ws-mirror-seam)"
-                strokeWidth="3.8"
+                stroke="url(#ws-clear-glass)"
+                strokeWidth="1.25"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                filter="url(#ws-mirror-glow)"
               />
-              {/* Hairline specular twin reflection */}
-              <path
-                d="M 523 0 L 507 118 L 541 242 L 499 368 L 529 510 L 481 642 L 508 800"
-                fill="none"
-                stroke="#ffffff"
-                strokeWidth="1"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                opacity="0.85"
-              />
-              {/* Mirrored branch pair (right + subtle left reflection) */}
-              <path
-                d="M 538 242 L 602 276 L 642 264"
-                fill="none"
-                stroke="url(#ws-mirror-seam)"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                filter="url(#ws-mirror-glow)"
-              />
-              <path
-                d="M 496 368 L 434 398 L 396 388"
-                fill="none"
-                stroke="url(#ws-mirror-seam)"
-                strokeWidth="1.9"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                opacity="0.72"
-                filter="url(#ws-mirror-glow)"
-              />
+
+              {/* Delicate splinter fractures branching out */}
+              <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M 538 242 L 602 276 L 648 262" stroke="rgba(12,10,8,0.34)" strokeWidth="1.4" />
+                <path d="M 539 243 L 603 277 L 649 263" stroke="rgba(255,255,255,0.52)" strokeWidth="0.9" />
+
+                <path d="M 496 368 L 434 398 L 392 388" stroke="rgba(12,10,8,0.3)" strokeWidth="1.2" />
+                <path d="M 497 369 L 435 399 L 393 389" stroke="rgba(255,255,255,0.46)" strokeWidth="0.85" />
+
+                <path d="M 504 118 L 456 146" stroke="rgba(255,255,255,0.38)" strokeWidth="0.85" />
+                <path d="M 526 510 L 578 544 L 610 538" stroke="rgba(255,255,255,0.4)" strokeWidth="0.8" />
+                <path d="M 478 642 L 426 672" stroke="rgba(255,255,255,0.34)" strokeWidth="0.8" />
+              </g>
             </svg>
           </div>
         </motion.div>
