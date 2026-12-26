@@ -300,38 +300,79 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenApp }) => {
               </div>
             </div>
 
-            {/* ONE honest flaw, mended in plain sight: single kintsugi gold seam (#cb922a) */}
+            {/* Mirrored iridescent silver-glass seam inlaid across the figure */}
             <svg
               viewBox="0 0 800 800"
               preserveAspectRatio="none"
               className="pointer-events-none absolute inset-0 h-full w-full"
               aria-hidden="true"
             >
+              <defs>
+                <linearGradient id="ws-mirror-seam" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#d8e6f0" stopOpacity="0.88" />
+                  <stop offset="28%" stopColor="#ffffff" stopOpacity="0.96" />
+                  <stop offset="52%" stopColor="#89aec6" stopOpacity="0.9" />
+                  <stop offset="76%" stopColor="#e8f3f8" stopOpacity="0.95" />
+                  <stop offset="100%" stopColor="#6f90a8" stopOpacity="0.85" />
+                </linearGradient>
+                <filter id="ws-mirror-glow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="2.6" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+
+              {/* Soft shadow channel for carved-glass depth */}
               <path
                 d="M 520 0 L 504 118 L 538 242 L 496 368 L 526 510 L 478 642 L 505 800"
                 fill="none"
-                stroke="#271c14"
-                strokeWidth="7"
+                stroke="#18222c"
+                strokeWidth="7.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                opacity="0.45"
+                opacity="0.48"
               />
+              {/* Main mirrored silver-glass seam */}
               <path
                 d="M 520 0 L 504 118 L 538 242 L 496 368 L 526 510 L 478 642 L 505 800"
                 fill="none"
-                stroke="#cb922a"
-                strokeWidth="3.5"
+                stroke="url(#ws-mirror-seam)"
+                strokeWidth="3.8"
                 strokeLinecap="round"
                 strokeLinejoin="round"
+                filter="url(#ws-mirror-glow)"
               />
+              {/* Hairline specular twin reflection */}
+              <path
+                d="M 523 0 L 507 118 L 541 242 L 499 368 L 529 510 L 481 642 L 508 800"
+                fill="none"
+                stroke="#ffffff"
+                strokeWidth="1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                opacity="0.85"
+              />
+              {/* Mirrored branch pair (right + subtle left reflection) */}
               <path
                 d="M 538 242 L 602 276 L 642 264"
                 fill="none"
-                stroke="#cb922a"
-                strokeWidth="2"
+                stroke="url(#ws-mirror-seam)"
+                strokeWidth="2.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                opacity="0.88"
+                filter="url(#ws-mirror-glow)"
+              />
+              <path
+                d="M 496 368 L 434 398 L 396 388"
+                fill="none"
+                stroke="url(#ws-mirror-seam)"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                opacity="0.72"
+                filter="url(#ws-mirror-glow)"
               />
             </svg>
           </div>
