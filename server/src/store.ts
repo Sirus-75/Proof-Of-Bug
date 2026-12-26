@@ -43,13 +43,17 @@ export class DatabaseStore {
     return path.join(this.dataDir, `${safeId}.json`);
   }
 
-  private supabaseHeaders(): Record<string, string> {
-    return {
-      apikey: this.supabaseServiceKey!,
-      Authorization: `Bearer ${this.supabaseServiceKey!}`,
-      'Content-Type': 'application/json',
-      Prefer: 'resolution=merge-duplicates,return=minimal',
+  private supabaseHeaders(extra?: Record<string, string>): Record<string, string> {
+    const key = this.supabaseServiceKey!;
+    const headers: Record<string, string> = {
+      apikey: key,
+      ...extra,
     };
+    // Legacy service_role keys are JWTs (start with "eyJ"); new sb_secret_* keys use apikey header directly
+    if (key.startsWith('eyJ')) {
+      headers.Authorization = `Bearer ${key}`;
+    }
+    return headers;
   }
 
   public async saveSession(record: StoredSessionRecord): Promise<void> {
@@ -62,7 +66,10 @@ export class DatabaseStore {
       const url = `${this.supabaseUrl}/rest/v1/proof_sessions?on_conflict=id`;
       const res = await fetch(url, {
         method: 'POST',
-        headers: this.supabaseHeaders(),
+        headers: this.supabaseHeaders({
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates,return=minimal',
+        }),
         body: JSON.stringify({
           id,
           data: record,
@@ -97,10 +104,7 @@ export class DatabaseStore {
       const url = `${this.supabaseUrl}/rest/v1/proof_sessions?id=eq.${encodeURIComponent(id)}&select=data`;
       const res = await fetch(url, {
         method: 'GET',
-        headers: {
-          apikey: this.supabaseServiceKey!,
-          Authorization: `Bearer ${this.supabaseServiceKey!}`,
-        },
+        headers: this.supabaseHeaders(),
       });
       if (!res.ok) return null;
       const rows = (await res.json()) as Array<{ data: StoredSessionRecord }>;
@@ -135,10 +139,7 @@ export class DatabaseStore {
       const url = `${this.supabaseUrl}/rest/v1/proof_sessions?id=eq.${encodeURIComponent(id)}`;
       const res = await fetch(url, {
         method: 'DELETE',
-        headers: {
-          apikey: this.supabaseServiceKey!,
-          Authorization: `Bearer ${this.supabaseServiceKey!}`,
-        },
+        headers: this.supabaseHeaders(),
       });
       return res.ok;
     }

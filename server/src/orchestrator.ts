@@ -40,32 +40,80 @@ function extractJsonText(raw: string): string {
   return trimmed;
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
 async function callGeminiJson(systemPrompt: string, userPrompt: string): Promise<unknown> {
   const client = getGenAIClient();
   if (!client) throw new Error('GEMINI_API_KEY not configured');
 
-  const maybeInteractions = (
-    client as unknown as {
-      interactions?: {
-        create?: (args: Record<string, unknown>) => Promise<Record<string, unknown>>;
-      };
-    }
-  ).interactions;
-
   let textOutput = '';
 
-  if (maybeInteractions && typeof maybeInteractions.create === 'function') {
-    try {
-      const response = await maybeInteractions.create({
+  // Primary: models.generateContent (fast single request with strict 12s timeout)
+  try {
+    const res = await withTimeout(
+      client.models.generateContent({
         model: GEMINI_MODEL,
-        system_instruction: systemPrompt,
-        input: userPrompt,
-        generation_config: {
+        contents: [
+          {
+            role: 'user',
+            parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }],
+          },
+        ],
+        config: {
           temperature: 0.25,
-          response_mime_type: 'application/json',
+          responseMimeType: 'application/json',
         },
-      });
-      const outputText =
+      }),
+      12_000,
+      'generateContent'
+    );
+    textOutput = res.text ?? '';
+  } catch (err) {
+    console.warn(
+      '[orchestrator] generateContent failed:',
+      err instanceof Error ? err.message : err
+    );
+  }
+
+  // Fallback: interactions.create if generateContent returned nothing
+  if (!textOutput.trim()) {
+    const maybeInteractions = (
+      client as unknown as {
+        interactions?: {
+          create?: (args: Record<string, unknown>) => Promise<Record<string, unknown>>;
+        };
+      }
+    ).interactions;
+
+    if (maybeInteractions && typeof maybeInteractions.create === 'function') {
+      const response = await withTimeout(
+        maybeInteractions.create({
+          model: GEMINI_MODEL,
+          system_instruction: systemPrompt,
+          input: userPrompt,
+          generation_config: {
+            temperature: 0.25,
+            response_mime_type: 'application/json',
+          },
+        }),
+        8_000,
+        'interactions.create'
+      );
+      textOutput =
         (typeof response.output_text === 'string' && response.output_text) ||
         (Array.isArray(response.outputs)
           ? response.outputs
@@ -79,29 +127,7 @@ async function callGeminiJson(systemPrompt: string, userPrompt: string): Promise
               )
               .join('')
           : '');
-      if (outputText.trim()) {
-        textOutput = outputText;
-      }
-    } catch {
-      // Fall through cleanly to models.generateContent
     }
-  }
-
-  if (!textOutput) {
-    const res = await client.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: [
-        {
-          role: 'user',
-          parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }],
-        },
-      ],
-      config: {
-        temperature: 0.25,
-        responseMimeType: 'application/json',
-      },
-    });
-    textOutput = res.text ?? '';
   }
 
   if (!textOutput.trim()) {
